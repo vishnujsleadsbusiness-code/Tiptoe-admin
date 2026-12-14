@@ -1,26 +1,156 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+@theme {
+  --color-bg: #090b10;
+  --color-sidebar: #10131b;
+  --color-card: #171b25;
+  --color-card-2: #1e2330;
+  --color-line: #292d38;
+  --color-fg: #ffffff;
+  --color-muted: #a1a1aa;
+  --color-subtle: #71717a;
+  --color-accent: #c6ff00;
+  --color-accent-fg: #090b10;
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+  --color-success: #22c55e;
+  --color-warning: #f59e0b;
+  --color-danger: #ef4444;
+  --color-info: #3b82f6;
+  --color-violet: #a78bfa;
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+
+  --animate-shimmer: shimmer 1.6s linear infinite;
+  @keyframes shimmer {
+    0% {
+      background-position: -200% 0;
+    }
+    100% {
+      background-position: 200% 0;
+    }
   }
 }
 
+/* ---------- Dark (night) mode — default ---------- */
+:root {
+  color-scheme: dark;
+  --chart-accent: var(--color-accent);
+  --chart-grid: #232733;
+  --chart-cursor: rgba(255, 255, 255, 0.04);
+  --accent-ink: var(--color-accent);
+}
+
+/* ---------- Light (day) mode ---------- */
+html[data-theme="light"] {
+  color-scheme: light;
+  --color-bg: #f4f5f7;
+  --color-sidebar: #ffffff;
+  --color-card: #ffffff;
+  --color-card-2: #f0f2f5;
+  --color-line: #e3e6eb;
+  --color-fg: #0b0d12;
+  --color-muted: #52525b;
+  --color-subtle: #71717a;
+  /* Bright accents stay as fills; text and chart marks use a deeper "ink" of the accent for contrast. */
+  --accent-ink: color-mix(in oklab, var(--color-accent) 48%, #0b0d12);
+  --chart-accent: color-mix(in oklab, var(--color-accent) 72%, #0b0d12);
+  --chart-grid: #e8eaee;
+  --chart-cursor: rgba(11, 13, 18, 0.04);
+}
+
+html[data-theme="light"] .text-accent,
+html[data-theme="light"] .hover\:text-accent:hover,
+html[data-theme="light"] .group:hover .group-hover\:text-accent {
+  color: var(--accent-ink);
+}
+
+html[data-theme="light"] input[type="date"]::-webkit-calendar-picker-indicator {
+  filter: none;
+}
+
+html,
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-bg);
+  color: var(--color-fg);
+}
+
+body {
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/*
+ * Responsive safety net: grid and flex children default to `min-width: auto`, so one wide
+ * descendant (a table, a tab strip, a long email) stretches the whole page on phones.
+ * Kept in the base layer so any explicit min-w-* utility still wins.
+ */
+@layer base {
+  .grid > * {
+    min-width: 0;
+  }
+  main {
+    overflow-x: clip;
+  }
+}
+
+::selection {
+  background: color-mix(in oklab, var(--color-accent) 35%, transparent);
+  color: var(--color-fg);
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+*::-webkit-scrollbar-thumb {
+  background: var(--color-line);
+  border-radius: 999px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type="number"] {
+  -moz-appearance: textfield;
+}
+input[type="date"]::-webkit-calendar-picker-indicator {
+  filter: invert(0.8);
+  cursor: pointer;
+}
+
+/* Recharts focus outline cleanup */
+.recharts-wrapper *:focus,
+.recharts-surface:focus {
+  outline: none;
+}
+
+html[data-reduce-motion="true"] *,
+html[data-reduce-motion="true"] *::before,
+html[data-reduce-motion="true"] *::after {
+  animation-duration: 0.001ms !important;
+  transition-duration: 0.001ms !important;
+}
+
+@media print {
+  body {
+    background: #fff !important;
+    color: #000 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-area {
+    display: block !important;
+  }
 }

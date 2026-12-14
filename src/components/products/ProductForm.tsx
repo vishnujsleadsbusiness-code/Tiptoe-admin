@@ -1,0 +1,724 @@
+"use client";
+
+import { zodResolver } from "@hookform/resolvers/zod";
+import {
+  Boxes,
+  FileBox,
+  ImageIcon,
+  IndianRupee,
+  Link2,
+  Info,
+  Save,
+  Sparkles,
+  Tag,
+  Trash2,
+  Upload,
+  X,
+  SlidersHorizontal,
+} from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useMemo, useRef, useState } from "react";
+import { useForm, useWatch } from "react-hook-form";
+import { z } from "zod";
+import {
+  Badge,
+  Button,
+  Card,
+  CardBody,
+  CardHeader,
+  ChipSelect,
+  Field,
+  Img,
+  Input,
+  MultiImageUpload,
+  PageHeader,
+  Select,
+  Switch,
+  Textarea,
+} from "@/components/ui";
+import { COLOR_OPTIONS, GENDERS, KIDS_SIZE_OPTIONS, MATERIALS, SHOE_TYPES, SIZE_OPTIONS } from "@/data/constants";
+import { useCurrency } from "@/hooks/useCurrency";
+import { logActivity } from "@/store/actions";
+import { useBrandStore, useCategoryStore, useProductStore } from "@/store/entities";
+import { toast } from "@/store/ui";
+import type { Gender, Model3D, Product } from "@/types";
+import { cn } from "@/utils/cn";
+import { formatBytes, sleep, slugify, uid } from "@/utils/helpers";
+import { DEMO_MODEL, ModelPreview } from "./ModelViewer";
+
+/* ---------------- Schema ---------------- */
+
+const baseSchema = z
+  .object({
+    name: z.string().trim().min(3, "Name must be at least 3 characters").max(80, "Keep the name under 80 characters"),
+    slug: z
+      .string()
+      .trim()
+      .min(3, "Slug must be at least 3 characters")
+      .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Use lowercase letters, numbers and hyphens only"),
+    sku: z
+      .string()
+      .trim()
+      .min(3, "SKU must be at least 3 characters")
+      .max(32, "SKU is too long")
+      .regex(/^[A-Za-z0-9-]+$/, "Use letters, numbers and hyphens only"),
+    brandId: z.string().min(1, "Select a brand"),
+    categoryId: z.string().min(1, "Select a category"),
+    description: z.string().trim().min(30, "Description should be at least 30 characters").max(2000, "Description is too long"),
+    price: z.number({ error: "Enter the regular price" }).positive("Price must be greater than 0").max(1_000_000, "Price looks too high"),
+    discountPrice: z.number({ error: "Enter a valid amount" }).positive("Discount price must be greater than 0").optional(),
+    taxPercent: z.number({ error: "Enter tax percentage" }).min(0, "Tax can't be negative").max(28, "Max GST slab is 28%"),
+    lowStockThreshold: z.number({ error: "Enter a threshold" }).int("Whole numbers only").min(0, "Can't be negative").max(1000),
+    material: z.string().min(1, "Select a material"),
+    gender: z.enum(GENDERS, { error: "Select a gender" }),
+    shoeType: z.string().min(1, "Select a shoe type"),
+    status: z.enum(["draft", "published"]),
+    active: z.boolean(),
+    featured: z.boolean(),
+    newArrival: z.boolean(),
+    bestSeller: z.boolean(),
+  })
+  .refine((v) => v.discountPrice === undefined || v.discountPrice < v.price, {
+    message: "Discount price must be lower than the regular price",
+    path: ["discountPrice"],
+  });
+
+type FormValues = z.infer<typeof baseSchema>;
+
+const sizeOptionsFor = (g: Gender) => (g === "Kids" ? KIDS_SIZE_OPTIONS : SIZE_OPTIONS);
+
+/** Next free "SV-NEW-####" SKU, deterministic for a given catalog. */
+function suggestSku(products: Product[]) {
+  const taken = new Set(products.map((p) => p.sku.toUpperCase()));
+  let n = 1001 + products.length;
+  while (taken.has(`SV-NEW-${n}`)) n++;
+  return `SV-NEW-${n}`;
+}
+
+/* ---------------- Component ---------------- */
+
+export function ProductForm({ product }: { product?: Product }) {
+  const isEdit = Boolean(product);
+  const router = useRouter();
+  const fmt = useCurrency();
+  const products = useProductStore((s) => s.items);
+  const addProduct = useProductStore((s) => s.add);
+  const updateProduct = useProductStore((s) => s.update);
+  const brands = useBrandStore((s) => s.items);
+  const categories = useCategoryStore((s) => s.items);
+
+  // Non-RHF state (media + variant maps)
+  const [images, setImages] = useState<string[]>(product?.images ?? []);
+  const [thumbnail, setThumbnail] = useState<string>(product?.thumbnail ?? "");
+  const [model, setModel] = useState<Model3D | null>(product?.model3d ?? null);
+  const [modelUrl, setModelUrl] = useState("");
+  const [modelError, setModelError] = useState<string | null>(null);
+  const [sizes, setSizes] = useState<string[]>(product?.sizes ?? SIZE_OPTIONS.slice(2, 8));
+  const [colors, setColors] = useState<string[]>(product?.colors.map((c) => c.name) ?? ["Black", "White"]);
+  const [sizeStock, setSizeStock] = useState<Record<string, number>>(product?.sizeStock ?? {});
+  const [colorStock, setColorStock] = useState<Record<string, number>>(product?.colorStock ?? {});
+  const [slugTouched, setSlugTouched] = useState(isEdit);
+  const [attempted, setAttempted] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const otherSkus = useMemo(
+    () => new Set(products.filter((p) => p.id !== product?.id).map((p) => p.sku.toUpperCase())),
+    [products, product?.id],
+  );
+  const otherSlugs = useMemo(() => new Set(products.filter((p) => p.id !== product?.id).map((p) => p.slug)), [products, product?.id]);
+
+  const schema = useMemo(
+    () =>
+      baseSchema.superRefine((v, ctx) => {
+        if (otherSkus.has(v.sku.trim().toUpperCase())) ctx.addIssue({ code: "custom", message: "This SKU is already used by another product", path: ["sku"] });
+        if (otherSlugs.has(v.slug.trim())) ctx.addIssue({ code: "custom", message: "This slug is already in use", path: ["slug"] });
+      }),
+    [otherSkus, otherSlugs],
+  );
+
+  const {
+    register,
+    handleSubmit,
+    setValue,
+    control,
+    formState: { errors, isSubmitting, isSubmitted },
+  } = useForm<FormValues>({
+    resolver: zodResolver(schema),
+    defaultValues: product
+      ? {
+          name: product.name,
+          slug: product.slug,
+          sku: product.sku,
+          brandId: product.brandId,
+          categoryId: product.categoryId,
+          description: product.description,
+          price: product.price,
+          discountPrice: product.discountPrice ?? undefined,
+          taxPercent: product.taxPercent,
+          lowStockThreshold: product.lowStockThreshold,
+          material: product.material,
+          gender: product.gender,
+          shoeType: product.shoeType,
+          status: product.status,
+          active: product.active,
+          featured: product.featured,
+          newArrival: product.newArrival,
+          bestSeller: product.bestSeller,
+        }
+      : {
+          name: "",
+          slug: "",
+          sku: suggestSku(products),
+          brandId: "",
+          categoryId: "",
+          description: "",
+          price: undefined as unknown as number,
+          discountPrice: undefined,
+          taxPercent: 18,
+          lowStockThreshold: 10,
+          material: "",
+          gender: "Men",
+          shoeType: "",
+          status: "draft",
+          active: true,
+          featured: false,
+          newArrival: true,
+          bestSeller: false,
+        },
+  });
+
+  const [price, discountPrice, taxPercent, gender, nameValue, skuValue, status, active, featured, newArrival, bestSeller] = useWatch({
+    control,
+    name: ["price", "discountPrice", "taxPercent", "gender", "name", "sku", "status", "active", "featured", "newArrival", "bestSeller"],
+  });
+
+  /* ----- derived ----- */
+  const sizeOptions = sizeOptionsFor(gender);
+  const totalStock = sizes.reduce((a, s) => a + (sizeStock[s] ?? 0), 0);
+  const colorTotal = colors.reduce((a, c) => a + (colorStock[c] ?? 0), 0);
+  const selling = Number.isFinite(discountPrice) && discountPrice ? discountPrice : Number.isFinite(price) ? price : 0;
+  const taxAmount = (selling * (Number.isFinite(taxPercent) ? taxPercent : 0)) / 100;
+  const savings = Number.isFinite(price) && price > 0 && discountPrice && discountPrice < price ? ((price - discountPrice) / price) * 100 : 0;
+
+  const extraErrors = {
+    images: images.length === 0 ? "Add at least one product image" : undefined,
+    sizes: sizes.length === 0 ? "Select at least one size" : undefined,
+    colors: colors.length === 0 ? "Select at least one color" : undefined,
+  };
+  const hasExtraErrors = Object.values(extraErrors).some(Boolean);
+
+  /* ----- model handlers ----- */
+  const onModelFile = (file?: File) => {
+    setModelError(null);
+    if (!file) return;
+    if (!/\.(glb|gltf)$/i.test(file.name)) {
+      setModelError("Only .glb or .gltf files are supported");
+      return;
+    }
+    if (file.size > 50 * 1024 * 1024) {
+      setModelError("Model must be under 50 MB");
+      return;
+    }
+    setModel({ name: file.name, size: file.size, url: URL.createObjectURL(file) });
+    toast.info("3D model attached", "Local files preview for this session only. Use a hosted URL to persist.");
+  };
+
+  const attachUrl = () => {
+    const url = modelUrl.trim();
+    if (!/^https?:\/\/.+/i.test(url)) {
+      setModelError("Enter a valid http(s) URL to a .glb or .gltf file");
+      return;
+    }
+    setModelError(null);
+    const name = decodeURIComponent(url.split("/").pop()?.split("?")[0] || "model.glb");
+    setModel({ name, url });
+    setModelUrl("");
+    toast.success("3D model linked", name);
+  };
+
+  /* ----- submit ----- */
+  const onValid = async (v: FormValues) => {
+    setAttempted(true);
+    if (hasExtraErrors) {
+      toast.error("Please fix the highlighted fields", Object.values(extraErrors).filter(Boolean).join(" · "));
+      return;
+    }
+    await sleep(500);
+    const now = new Date().toISOString();
+    const sizeMap = Object.fromEntries(sizes.map((s) => [s, sizeStock[s] ?? 0]));
+    const colorMap = Object.fromEntries(colors.map((c) => [c, colorStock[c] ?? 0]));
+    const payload = {
+      name: v.name.trim(),
+      slug: v.slug.trim(),
+      sku: v.sku.trim().toUpperCase(),
+      brandId: v.brandId,
+      categoryId: v.categoryId,
+      description: v.description.trim(),
+      price: v.price,
+      discountPrice: v.discountPrice ?? null,
+      taxPercent: v.taxPercent,
+      images,
+      thumbnail: thumbnail && images.includes(thumbnail) ? thumbnail : images[0],
+      model3d: model,
+      sizes: sizeOptions.filter((s) => sizes.includes(s)),
+      colors: COLOR_OPTIONS.filter((c) => colors.includes(c.name)),
+      sizeStock: sizeMap,
+      colorStock: colorMap,
+      stock: Object.values(sizeMap).reduce((a, b) => a + b, 0),
+      lowStockThreshold: v.lowStockThreshold,
+      material: v.material,
+      gender: v.gender,
+      shoeType: v.shoeType,
+      status: v.status,
+      active: v.active,
+      featured: v.featured,
+      newArrival: v.newArrival,
+      bestSeller: v.bestSeller,
+    } satisfies Partial<Product>;
+
+    if (product) {
+      updateProduct(product.id, { ...payload, updatedAt: now });
+      logActivity("product", `Product “${payload.name}” was updated`);
+      toast.success("Product updated", payload.name);
+      router.push(`/products/${product.id}`);
+    } else {
+      const id = uid("prd_");
+      addProduct({ ...payload, id, sold: 0, rating: 0, createdAt: now, updatedAt: now });
+      logActivity("product", `Product “${payload.name}” was created`);
+      toast.success("Product created", payload.status === "published" ? `${payload.name} is now live.` : `${payload.name} saved as draft.`);
+      router.push(`/products/${id}`);
+    }
+  };
+
+  const onInvalid = () => {
+    setAttempted(true);
+    toast.error("Please fix the highlighted fields", "Some required information is missing or invalid.");
+  };
+
+  const showExtra = attempted || isSubmitted;
+  const cancel = () => router.push(product ? `/products/${product.id}` : "/products");
+
+  return (
+    <form id="product-form" onSubmit={handleSubmit(onValid, onInvalid)} noValidate>
+      <PageHeader
+        title={isEdit ? "Edit Product" : "Add Product"}
+        description={isEdit ? `Update details for ${product?.name}.` : "Create a new product for your catalog."}
+        actions={
+          <>
+            <Button variant="ghost" onClick={cancel}>
+              Cancel
+            </Button>
+            <Button type="submit" loading={isSubmitting} icon={<Save className="h-4 w-4" />}>
+              {isEdit ? "Save changes" : "Create product"}
+            </Button>
+          </>
+        }
+      />
+
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
+        {/* ============ Main column ============ */}
+        <div className="space-y-6">
+          {/* Basic info */}
+          <Card>
+            <CardHeader icon={<Info />} title="Basic information" description="Name, identifiers and catalog placement." />
+            <CardBody className="grid gap-5 sm:grid-cols-2">
+              <Field label="Product name" htmlFor="name" error={errors.name?.message} required className="sm:col-span-2">
+                <Input
+                  id="name"
+                  placeholder="e.g. Pulse Runner 5"
+                  error={!!errors.name}
+                  {...register("name", {
+                    onChange: (e) => {
+                      if (!slugTouched) setValue("slug", slugify(e.target.value), { shouldValidate: isSubmitted });
+                    },
+                  })}
+                />
+              </Field>
+              <Field
+                label="Slug"
+                htmlFor="slug"
+                error={errors.slug?.message}
+                hint={slugTouched ? "Custom slug" : "Auto-generated from name"}
+                required
+                action={
+                  slugTouched ? (
+                    <button
+                      type="button"
+                      className="text-[11px] font-medium text-accent hover:underline"
+                      onClick={() => {
+                        setSlugTouched(false);
+                        setValue("slug", slugify(nameValue ?? ""), { shouldValidate: isSubmitted });
+                      }}
+                    >
+                      Regenerate
+                    </button>
+                  ) : undefined
+                }
+              >
+                <Input id="slug" prefix="/" placeholder="pulse-runner-5" error={!!errors.slug} {...register("slug", { onChange: () => setSlugTouched(true) })} />
+              </Field>
+              <Field label="SKU" htmlFor="sku" error={errors.sku?.message} hint="Must be unique" required>
+                <Input id="sku" className="font-mono uppercase" placeholder="SV-ABC-1234" error={!!errors.sku} {...register("sku")} />
+              </Field>
+              <Field label="Brand" htmlFor="brandId" error={errors.brandId?.message} required>
+                <Select
+                  id="brandId"
+                  error={!!errors.brandId}
+                  placeholder="Select brand"
+                  options={brands.map((b) => ({ label: b.active ? b.name : `${b.name} (inactive)`, value: b.id }))}
+                  {...register("brandId")}
+                />
+              </Field>
+              <Field label="Category" htmlFor="categoryId" error={errors.categoryId?.message} required>
+                <Select
+                  id="categoryId"
+                  error={!!errors.categoryId}
+                  placeholder="Select category"
+                  options={categories.map((c) => ({ label: c.active ? c.name : `${c.name} (inactive)`, value: c.id }))}
+                  {...register("categoryId")}
+                />
+              </Field>
+              <Field label="Description" htmlFor="description" error={errors.description?.message} required className="sm:col-span-2">
+                <Textarea
+                  id="description"
+                  rows={5}
+                  placeholder="Describe materials, comfort, fit and what makes this shoe special…"
+                  error={!!errors.description}
+                  {...register("description")}
+                />
+              </Field>
+            </CardBody>
+          </Card>
+
+          {/* Pricing */}
+          <Card>
+            <CardHeader icon={<IndianRupee />} title="Pricing" description="All prices in INR (₹)." />
+            <CardBody>
+              <div className="grid gap-5 sm:grid-cols-3">
+                <Field label="Regular price" htmlFor="price" error={errors.price?.message} required>
+                  <Input id="price" type="number" min={0} step="1" prefix="₹" placeholder="0" error={!!errors.price} {...register("price", { valueAsNumber: true })} />
+                </Field>
+                <Field label="Discount price" htmlFor="discountPrice" error={errors.discountPrice?.message} hint="Leave empty for no discount">
+                  <Input
+                    id="discountPrice"
+                    type="number"
+                    min={0}
+                    step="1"
+                    prefix="₹"
+                    placeholder="—"
+                    error={!!errors.discountPrice}
+                    {...register("discountPrice", { setValueAs: (v) => (v === "" || v === null || v === undefined ? undefined : Number(v)) })}
+                  />
+                </Field>
+                <Field label="Tax (GST %)" htmlFor="taxPercent" error={errors.taxPercent?.message} required>
+                  <Select id="taxPercent" error={!!errors.taxPercent} {...register("taxPercent", { valueAsNumber: true })}>
+                    {[0, 5, 12, 18, 28].map((t) => (
+                      <option key={t} value={t}>
+                        {t}%
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+              </div>
+              <div className="mt-5 grid gap-3 rounded-xl border border-line bg-bg/40 p-4 sm:grid-cols-4">
+                <PriceStat label="Selling price" value={fmt(selling)} />
+                <PriceStat label={`Tax (${Number.isFinite(taxPercent) ? taxPercent : 0}%)`} value={fmt(taxAmount, { decimals: 2 })} />
+                <PriceStat label="Final price incl. tax" value={fmt(selling + taxAmount, { decimals: 2 })} accent />
+                <PriceStat label="Customer saves" value={savings ? `${savings.toFixed(0)}%` : "—"} />
+              </div>
+            </CardBody>
+          </Card>
+
+          {/* Media */}
+          <Card>
+            <CardHeader icon={<ImageIcon />} title="Product media" description="Images, thumbnail and an optional 3D model." />
+            <CardBody className="space-y-6">
+              <Field
+                label="Product images"
+                error={showExtra ? extraErrors.images : undefined}
+                hint="Up to 8 images. Hover an image and click ★ to set it as the thumbnail."
+                required
+              >
+                <MultiImageUpload value={images} onChange={setImages} thumbnail={thumbnail} onThumbnailChange={setThumbnail} error={showExtra && !!extraErrors.images} />
+              </Field>
+
+              <div className="border-t border-line pt-6">
+                <div className="mb-3 flex items-center justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-medium tracking-wide text-muted">3D model (GLB / GLTF)</p>
+                    <p className="text-[11px] text-subtle">Powers the interactive 3D viewer on the storefront.</p>
+                  </div>
+                  {model && (
+                    <Button variant="ghost" size="sm" icon={<Trash2 className="h-3.5 w-3.5" />} onClick={() => setModel(null)}>
+                      Remove
+                    </Button>
+                  )}
+                </div>
+                <div className="grid gap-4 lg:grid-cols-2">
+                  <div className="space-y-3">
+                    <button
+                      type="button"
+                      onClick={() => fileRef.current?.click()}
+                      className="flex w-full cursor-pointer items-center gap-3 rounded-xl border border-dashed border-line bg-bg/40 p-4 text-left transition-colors hover:border-accent/50"
+                    >
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-card-2 text-accent">
+                        <Upload className="h-4.5 w-4.5" />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block text-sm font-medium text-fg">Select GLB / GLTF file</span>
+                        <span className="block text-[11px] text-subtle">Max 50 MB · previews for this session only</span>
+                      </span>
+                    </button>
+                    <input
+                      ref={fileRef}
+                      type="file"
+                      accept=".glb,.gltf,model/gltf-binary,model/gltf+json"
+                      className="hidden"
+                      onChange={(e) => {
+                        onModelFile(e.target.files?.[0]);
+                        e.target.value = "";
+                      }}
+                    />
+                    <div className="flex gap-2">
+                      <div className="flex-1">
+                        <Input
+                          value={modelUrl}
+                          onChange={(e) => setModelUrl(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              attachUrl();
+                            }
+                          }}
+                          placeholder="https://…/model.glb"
+                          leftIcon={<Link2 />}
+                          aria-label="3D model URL"
+                        />
+                      </div>
+                      <Button variant="secondary" onClick={attachUrl} disabled={!modelUrl.trim()}>
+                        Attach
+                      </Button>
+                    </div>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      icon={<Sparkles className="h-3.5 w-3.5" />}
+                      onClick={() => {
+                        setModel(DEMO_MODEL);
+                        setModelError(null);
+                        toast.success("Demo model attached");
+                      }}
+                    >
+                      Use demo model
+                    </Button>
+                    {modelError && <p className="text-xs text-danger">{modelError}</p>}
+                    {model && (
+                      <div className="flex items-center gap-3 rounded-xl border border-line bg-card-2/50 p-3">
+                        <FileBox className="h-5 w-5 shrink-0 text-accent" />
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm text-fg">{model.name}</p>
+                          <p className="truncate text-[11px] text-subtle">
+                            {model.size ? formatBytes(model.size) : "Remote URL"}
+                            {model.url.startsWith("blob:") && " · local file, won't persist after refresh"}
+                          </p>
+                        </div>
+                        <button type="button" onClick={() => setModel(null)} className="rounded-md p-1 text-subtle hover:text-danger" aria-label="Remove model">
+                          <X className="h-4 w-4" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                  <ModelPreview model={model} className="aspect-[4/3] lg:aspect-auto lg:min-h-64" />
+                </div>
+              </div>
+            </CardBody>
+          </Card>
+
+          {/* Inventory */}
+          <Card>
+            <CardHeader
+              icon={<Boxes />}
+              title="Inventory"
+              description="Sizes, colors and stock per variant."
+              action={
+                <Badge tone={totalStock === 0 ? "danger" : "accent"}>
+                  Total stock: <span className="font-semibold">{totalStock}</span>
+                </Badge>
+              }
+            />
+            <CardBody className="space-y-6">
+              <div className="grid gap-5 sm:grid-cols-3">
+                <Field label="SKU">
+                  <Input value={skuValue ?? ""} readOnly className="font-mono uppercase text-muted" aria-label="SKU (read only)" />
+                </Field>
+                <Field label="Total stock" hint="Sum of size-wise stock">
+                  <Input value={totalStock} readOnly className="text-muted" aria-label="Total stock (read only)" />
+                </Field>
+                <Field label="Low stock threshold" htmlFor="lowStockThreshold" error={errors.lowStockThreshold?.message} required>
+                  <Input id="lowStockThreshold" type="number" min={0} error={!!errors.lowStockThreshold} {...register("lowStockThreshold", { valueAsNumber: true })} />
+                </Field>
+              </div>
+
+              <Field label={`Available sizes (${gender === "Kids" ? "Kids" : "UK"})`} error={showExtra ? extraErrors.sizes : undefined} required>
+                <ChipSelect options={sizeOptions.map((s) => ({ label: s, value: s }))} value={sizes} onChange={setSizes} />
+              </Field>
+              {sizes.length > 0 && (
+                <div>
+                  <p className="mb-2 text-xs font-medium tracking-wide text-muted">Size-wise stock</p>
+                  <div className="grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-7">
+                    {sizeOptions
+                      .filter((s) => sizes.includes(s))
+                      .map((s) => (
+                        <StockInput key={s} label={s} value={sizeStock[s] ?? 0} onChange={(n) => setSizeStock((m) => ({ ...m, [s]: n }))} />
+                      ))}
+                  </div>
+                </div>
+              )}
+
+              <Field label="Available colors" error={showExtra ? extraErrors.colors : undefined} required>
+                <ChipSelect options={COLOR_OPTIONS.map((c) => ({ label: c.name, value: c.name, color: c.hex }))} value={colors} onChange={setColors} />
+              </Field>
+              {colors.length > 0 && (
+                <div>
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <p className="text-xs font-medium tracking-wide text-muted">Color-wise stock</p>
+                    {colorTotal !== totalStock && (
+                      <p className="text-[11px] text-warning">
+                        Color total ({colorTotal}) differs from size total ({totalStock})
+                      </p>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                    {COLOR_OPTIONS.filter((c) => colors.includes(c.name)).map((c) => (
+                      <StockInput key={c.name} label={c.name} swatch={c.hex} value={colorStock[c.name] ?? 0} onChange={(n) => setColorStock((m) => ({ ...m, [c.name]: n }))} />
+                    ))}
+                  </div>
+                </div>
+              )}
+            </CardBody>
+          </Card>
+        </div>
+
+        {/* ============ Side column ============ */}
+        <div className="space-y-6">
+          <Card className="overflow-hidden">
+            <div className="relative aspect-[4/3] border-b border-line bg-bg">
+              <Img src={thumbnail || images[0]} alt="Thumbnail preview" className="h-full w-full" />
+              <span className="absolute left-3 top-3">
+                <Badge tone={status === "published" ? "success" : "neutral"} dot>
+                  {status === "published" ? "Published" : "Draft"}
+                </Badge>
+              </span>
+            </div>
+            <CardBody className="space-y-1">
+              <p className="truncate text-sm font-semibold text-fg">{nameValue || "Untitled product"}</p>
+              <p className="text-xs text-subtle">{skuValue || "No SKU"}</p>
+              <div className="flex items-baseline gap-2 pt-1">
+                <span className="text-lg font-semibold text-fg">{fmt(selling)}</span>
+                {savings > 0 && <span className="text-xs text-subtle line-through">{fmt(price)}</span>}
+                {savings > 0 && <span className="text-xs font-medium text-accent">{savings.toFixed(0)}% off</span>}
+              </div>
+            </CardBody>
+          </Card>
+
+          <Card>
+            <CardHeader icon={<Tag />} title="Product status" description="Visibility and merchandising flags." />
+            <CardBody className="space-y-4">
+              <Field label="Publish status" htmlFor="status">
+                <Select
+                  id="status"
+                  options={[
+                    { label: "Draft (hidden)", value: "draft" },
+                    { label: "Published (live)", value: "published" },
+                  ]}
+                  {...register("status")}
+                />
+              </Field>
+              <div className="space-y-4 border-t border-line pt-4">
+                <Switch checked={active} onChange={(v) => setValue("active", v, { shouldDirty: true })} label="Active" description="Inactive products are hidden everywhere." />
+                <Switch checked={featured} onChange={(v) => setValue("featured", v, { shouldDirty: true })} label="Featured" description="Show in featured sections." />
+                <Switch checked={newArrival} onChange={(v) => setValue("newArrival", v, { shouldDirty: true })} label="New arrival" description="Display a “New” badge." />
+                <Switch checked={bestSeller} onChange={(v) => setValue("bestSeller", v, { shouldDirty: true })} label="Best seller" description="Highlight as a best seller." />
+              </div>
+            </CardBody>
+          </Card>
+
+          <Card>
+            <CardHeader icon={<SlidersHorizontal />} title="Attributes" description="Used for storefront filters." />
+            <CardBody className="space-y-4">
+              <Field label="Material" htmlFor="material" error={errors.material?.message} required>
+                <Select id="material" placeholder="Select material" error={!!errors.material} options={MATERIALS.map((m) => ({ label: m, value: m }))} {...register("material")} />
+              </Field>
+              <Field label="Gender" htmlFor="gender" error={errors.gender?.message} required>
+                <Select
+                  id="gender"
+                  error={!!errors.gender}
+                  options={GENDERS.map((g) => ({ label: g, value: g }))}
+                  {...register("gender", {
+                    onChange: (e) => {
+                      const next = sizeOptionsFor(e.target.value as Gender);
+                      setSizes((cur) => {
+                        const kept = cur.filter((s) => next.includes(s));
+                        return kept.length ? kept : next.slice(0, Math.min(6, next.length));
+                      });
+                    },
+                  })}
+                />
+              </Field>
+              <Field label="Shoe type" htmlFor="shoeType" error={errors.shoeType?.message} required>
+                <Select id="shoeType" placeholder="Select type" error={!!errors.shoeType} options={SHOE_TYPES.map((t) => ({ label: t, value: t }))} {...register("shoeType")} />
+              </Field>
+            </CardBody>
+          </Card>
+        </div>
+      </div>
+
+      {/* Sticky save bar */}
+      <div className="sticky bottom-0 z-20 -mx-4 mt-6 border-t border-line bg-bg/85 px-4 py-3 backdrop-blur-xl sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className={cn("text-xs", Object.keys(errors).length || (showExtra && hasExtraErrors) ? "text-danger" : "text-subtle")}>
+            {Object.keys(errors).length || (showExtra && hasExtraErrors)
+              ? "Some fields need your attention."
+              : isEdit
+                ? "Changes are saved to this browser (LocalStorage)."
+                : "Fill in the details and create your product."}
+          </p>
+          <div className="flex gap-2">
+            <Button variant="ghost" onClick={cancel}>
+              Cancel
+            </Button>
+            <Button type="submit" loading={isSubmitting} icon={<Save className="h-4 w-4" />}>
+              {isEdit ? "Save changes" : "Create product"}
+            </Button>
+          </div>
+        </div>
+      </div>
+    </form>
+  );
+}
+
+function PriceStat({ label, value, accent }: { label: string; value: string; accent?: boolean }) {
+  return (
+    <div>
+      <p className="text-[11px] uppercase tracking-wider text-subtle">{label}</p>
+      <p className={cn("mt-1 text-base font-semibold tabular-nums", accent ? "text-accent" : "text-fg")}>{value}</p>
+    </div>
+  );
+}
+
+function StockInput({ label, value, onChange, swatch }: { label: string; value: number; onChange: (n: number) => void; swatch?: string }) {
+  return (
+    <label className="flex items-center gap-2 rounded-xl border border-line bg-bg/40 px-2.5 py-1.5 focus-within:border-accent/50">
+      {swatch && <span className="h-3 w-3 shrink-0 rounded-full border border-white/20" style={{ background: swatch }} />}
+      <span className="min-w-6 text-xs font-medium text-muted">{label}</span>
+      <input
+        type="number"
+        min={0}
+        value={value}
+        onChange={(e) => onChange(Math.max(0, Math.floor(Number(e.target.value) || 0)))}
+        className="h-7 w-full min-w-0 bg-transparent text-right text-sm tabular-nums text-fg focus:outline-none"
+        aria-label={`Stock for ${label}`}
+      />
+    </label>
+  );
+}
