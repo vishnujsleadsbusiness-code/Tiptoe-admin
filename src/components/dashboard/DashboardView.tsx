@@ -58,6 +58,8 @@ function computeKpis(orders: Order[], products: Product[], customers: Customer[]
     profit: profit.profit,
     margin: profit.margin,
     profitDelta: pctChange(profitOf(last30), profitOf(prev30)),
+    /** GST collected on in-store (POS) bills, last 30 days. */
+    gstCollected: summarizeProfit(saleLines(last30.filter((o) => o.channel === "pos"))).gst,
     todayRevenue: rev(today),
     todayOrders: today.length,
     aov30: valid30.length ? rev(valid30) / valid30.length : 0,
@@ -130,6 +132,9 @@ export function DashboardView() {
             {/* <StatCard index={5} label="Completed Orders" value={formatNumber(kpi.completed)} icon={<CircleCheckBig />} tone="success" hint={`${kpi.orders ? ((kpi.completed / kpi.orders) * 100).toFixed(0) : 0}% fulfilment rate`} href="/orders?status=Delivered" /> */}
             <StatCard index={5} label="Balance to collect" value={fmt(balances.total)} icon={<HandCoins />} tone="warning" hint={`${balances.customers} ${balances.customers === 1 ? "customer" : "customers"} · View`} href="/customers?pending=1" />
             <StatCard index={6} label="Low Stock Products" value={formatNumber(kpi.lowStock)} icon={<PackageX />} tone="danger" hint={`${kpi.outOfStock} out of stock`} href="/products" /* href="/inventory" */ />
+            {/* Hidden for now (the GST amount is not shown on the dashboard). Uncomment to show GST collected:
+            <StatCard index={7} label="GST collected" value={fmt(kpi.gstCollected)} icon={<ReceiptIndianRupee />} tone="info" hint="In-store · last 30 days" href="/reports?tab=profit" />
+            */}
           </div>
 
           <ProfitPanel orders={orders} products={products} />

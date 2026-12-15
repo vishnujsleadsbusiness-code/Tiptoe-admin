@@ -111,7 +111,7 @@ export function ProductDetail() {
   const current = gallery[Math.min(activeImage, gallery.length - 1)];
   const lvl = stockLevel(product);
   const selling = product.discountPrice ?? product.price;
-  const tax = (selling * product.taxPercent) / 100;
+  // const tax = (selling * product.taxPercent) / 100; // GST is now picked on the POS, not per product
   const maxSize = Math.max(1, ...product.sizes.map((s) => product.sizeStock[s] ?? 0));
   const maxColor = Math.max(1, ...product.colors.map((c) => product.colorStock[c.name] ?? 0));
 
@@ -204,12 +204,12 @@ export function ProductDetail() {
                   </>
                 )}
               </div>
-              <dl className="mt-4 grid grid-cols-3 gap-3 rounded-xl border border-line bg-bg/40 p-3 text-sm">
+              <dl className="mt-4 grid grid-cols-2 gap-3 rounded-xl border border-line bg-bg/40 p-3 text-sm sm:grid-cols-4" /* was grid-cols-3 with GST rows */>
                 <InfoItem label="Original price" value={product.costPrice ? fmt(product.costPrice) : "—"} />
                 <InfoItem label="Sale price" value={fmt(product.price)} />
                 <InfoItem label="Profit / pair" value={product.costPrice ? `${fmt(unitProfit(product))} · ${unitMargin(product).toFixed(0)}%` : "—"} />
-                <InfoItem label={`GST ${product.taxPercent}%`} value={fmt(tax, { decimals: 2 })} />
-                <InfoItem label="Incl. tax" value={fmt(selling + tax, { decimals: 2 })} />
+                {/* <InfoItem label={`GST ${product.taxPercent}%`} value={fmt(tax, { decimals: 2 })} /> */}
+                {/* <InfoItem label="Incl. tax" value={fmt(selling + tax, { decimals: 2 })} /> */}
                 <InfoItem label="Profit earned" value={fmt(sales.profit)} />
               </dl>
             </CardBody>

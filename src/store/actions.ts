@@ -160,6 +160,8 @@ export interface PosSaleInput {
   tax: number;
   total: number;
   roundOff: number;
+  /** Bill-level GST % chosen on the POS. */
+  gstRate?: number;
   paymentMethod: PaymentMethod;
   tendered?: number;
   reference?: string;
@@ -291,6 +293,7 @@ export function completePosSale(input: PosSaleInput): { ok: true; order: Order }
       change: input.tendered !== undefined ? Math.max(0, Math.round((input.tendered - input.total) * 100) / 100) : undefined,
       reference: input.reference?.trim() || undefined,
       roundOff: input.roundOff || undefined,
+      gstRate: input.gstRate,
       paid: balance > 0 ? paid : undefined,
       balance: balance > 0 ? balance : undefined,
     },

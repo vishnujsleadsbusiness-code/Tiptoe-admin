@@ -117,6 +117,7 @@ export function PosView() {
 
   const lines = usePosStore((s) => s.lines);
   const discount = usePosStore((s) => s.discount);
+  const gstRate = usePosStore((s) => s.gstRate);
   const customerId = usePosStore((s) => s.customerId);
   // const held = usePosStore((s) => s.held); // phase 1: Hold / Held removed
   const addItem = usePosStore((s) => s.addItem);
@@ -159,8 +160,8 @@ export function PosView() {
     [categories],
   );
   const totals = useMemo(
-    () => computeTotals(lines, productMap, discount, coupons, taxSettings),
-    [lines, productMap, discount, coupons, taxSettings],
+    () => computeTotals(lines, productMap, discount, coupons, taxSettings, gstRate), // GST % from the payment summary dropdown
+    [lines, productMap, discount, coupons, taxSettings, gstRate],
   );
   const customer = customers.find((c) => c.id === customerId);
   /* Phase 1: only used by the product grid, which is hidden.
@@ -296,6 +297,7 @@ export function PosView() {
       tax: totals.tax,
       total: totals.total,
       roundOff: totals.roundOff,
+      gstRate,
       paymentMethod: p.method,
       tendered: p.tendered,
       reference: p.reference,

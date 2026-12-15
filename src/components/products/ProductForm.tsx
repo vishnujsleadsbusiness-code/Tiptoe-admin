@@ -401,9 +401,9 @@ export function ProductForm({ product }: { product?: Product }) {
 
           {/* Pricing */}
           <Card>
-            <CardHeader icon={<IndianRupee />} title="Pricing" description="All prices in INR (₹), before GST. The original price is private: it is only used for profit." />
+            <CardHeader icon={<IndianRupee />} title="Pricing" description="All prices in INR (₹). GST is added at the POS. The original price is private: it is only used for profit." />
             <CardBody>
-              <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+              <div className="grid gap-5 sm:grid-cols-3" /* was sm:grid-cols-2 xl:grid-cols-4 with the GST dropdown */>
                 <Field label="Original price" htmlFor="costPrice" error={errors.costPrice?.message} hint="What you paid per pair" required>
                   <Input id="costPrice" type="number" min={0} step="1" prefix="₹" placeholder="0" error={!!errors.costPrice} {...register("costPrice", { valueAsNumber: true })} />
                 </Field>
@@ -422,6 +422,7 @@ export function ProductForm({ product }: { product?: Product }) {
                     {...register("discountPrice", { setValueAs: (v) => (v === "" || v === null || v === undefined ? undefined : Number(v)) })}
                   />
                 </Field>
+                {/* GST is picked on the POS payment summary, so products have no GST dropdown; new products save 0%.
                 <Field label="Tax (GST %)" htmlFor="taxPercent" error={errors.taxPercent?.message} required>
                   <Select id="taxPercent" error={!!errors.taxPercent} {...register("taxPercent", { valueAsNumber: true })}>
                     {[0, 5, 12, 18, 28].map((t) => (
@@ -431,12 +432,14 @@ export function ProductForm({ product }: { product?: Product }) {
                     ))}
                   </Select>
                 </Field>
+                */}
               </div>
-              <div className="mt-5 grid grid-cols-2 gap-3 rounded-xl border border-line bg-bg/40 p-4 sm:grid-cols-3 xl:grid-cols-5">
+              {/* Was 5 stats (xl:grid-cols-5) including Tax and Final price incl. tax. */}
+              <div className="mt-5 grid grid-cols-2 gap-3 rounded-xl border border-line bg-bg/40 p-4 sm:grid-cols-3 [&>*:last-child]:col-span-2 sm:[&>*:last-child]:col-span-1">
                 <PriceStat label="Selling price" value={fmt(selling)} />
                 <PriceStat label="Profit per pair" value={cost ? `${fmt(profit)} · ${margin.toFixed(0)}%` : "—"} tone={cost ? (profit < 0 ? "danger" : "success") : undefined} />
-                <PriceStat label={`Tax (${Number.isFinite(taxPercent) ? taxPercent : 0}%)`} value={fmt(taxAmount, { decimals: 2 })} />
-                <PriceStat label="Final price incl. tax" value={fmt(selling + taxAmount, { decimals: 2 })} accent />
+                {/* <PriceStat label={`Tax (${Number.isFinite(taxPercent) ? taxPercent : 0}%)`} value={fmt(taxAmount, { decimals: 2 })} /> */}
+                {/* <PriceStat label="Final price incl. tax" value={fmt(selling + taxAmount, { decimals: 2 })} accent /> */}
                 <PriceStat label="Customer saves" value={savings ? `${savings.toFixed(0)}%` : "—"} />
               </div>
             </CardBody>

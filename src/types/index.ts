@@ -174,6 +174,8 @@ export interface PosSaleMeta {
   change?: number;
   reference?: string;
   roundOff?: number;
+  /** GST % applied to the bill on the POS (after discount). */
+  gstRate?: number;
   /** Amount received so far: at the counter plus later collections. Missing means paid in full. */
   paid?: number;
   /** Amount the customer still owes on this sale. Missing or 0 means nothing is pending. */

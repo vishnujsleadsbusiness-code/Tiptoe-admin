@@ -2,7 +2,7 @@
 
 import { Minus, /* PauseCircle, */ Plus, ScanBarcode, ShoppingCart, Trash2, X } from "lucide-react"; // phase 1: Hold removed
 import { type RefObject, useState } from "react";
-import { Button, ColorDot, Img, Input } from "@/components/ui";
+import { Button, ColorDot, Img, Input, Select } from "@/components/ui";
 import { useCurrency } from "@/hooks/useCurrency";
 import type { PaymentMethod } from "@/types";
 import { cn } from "@/utils/cn";
@@ -12,6 +12,9 @@ import { CustomerPicker } from "./CustomerPicker";
 import { usePosStore } from "./posStore";
 import { useCustomerStore } from "@/store/entities";
 import { availableFor, type PosTotals, quickCashAmounts } from "./posUtils";
+
+/** GST rates offered on the POS; the chosen % applies to the bill after discount. */
+export const GST_RATES = [0, 5, 12, 18, 28];
 
 /** True when any line asks for more pairs than are in stock. */
 export function hasStockIssue(totals: PosTotals, lines: ReturnType<typeof usePosStore.getState>["lines"]) {
@@ -174,6 +177,8 @@ export function PaymentSummary({ totals, onPay, payButtonRef, className }: Payme
   const lines = usePosStore((s) => s.lines);
   const customerId = usePosStore((s) => s.customerId);
   const setCustomer = usePosStore((s) => s.setCustomer);
+  const gstRate = usePosStore((s) => s.gstRate);
+  const setGstRate = usePosStore((s) => s.setGstRate);
   const [method, setMethod] = useState<PaymentMethod>("Cash");
   /** Empty means the exact amount. */
   const [tendered, setTendered] = useState("");
@@ -209,6 +214,19 @@ export function PaymentSummary({ totals, onPay, payButtonRef, className }: Payme
 
         <div>
           <DiscountControl key={empty ? "empty" : "active"} totals={totals} disabled={empty} defaultOpen />
+          <div className="mt-3 flex items-center justify-between gap-3">
+            <label htmlFor="pos-gst" className="text-xs font-semibold uppercase tracking-wider text-muted">
+              GST
+            </label>
+            <Select
+              id="pos-gst"
+              aria-label="GST rate"
+              value={String(gstRate)}
+              onChange={(e) => setGstRate(Number(e.target.value))}
+              options={GST_RATES.map((r) => ({ value: String(r), label: `${r}%` }))}
+              className="h-8 w-28 text-sm"
+            />
+          </div>
           <dl className="mt-3 space-y-1.5 text-sm">
             <Row label={`Subtotal (${totals.units} ${totals.units === 1 ? "item" : "items"})`} value={fmt(totals.subtotal)} />
             {totals.discount > 0 && <Row label={totals.discountLabel} value={`−${fmt(totals.discount)}`} valueClass="text-success" />}

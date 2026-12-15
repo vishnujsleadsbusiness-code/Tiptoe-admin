@@ -311,7 +311,7 @@ function PaymentCard({ order }: { order: Order }) {
               </span>,
               <span className="text-success">- {fmt(order.discount)}</span>,
             )}
-          {row("Tax (GST)", fmt(order.tax, { decimals: 2 }))}
+          {row(order.pos?.gstRate !== undefined ? `Tax (GST ${order.pos.gstRate}%)` : "Tax (GST)", fmt(order.tax, { decimals: 2 }))}
           {row(
             "Shipping",
             order.shipping ? (

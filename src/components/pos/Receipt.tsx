@@ -61,7 +61,7 @@ export function Receipt({ order }: { order: Order }) {
       <div className="mt-2 space-y-0.5 border-t border-dashed border-black pt-2">
         <Line l={`Subtotal (${units} items)`} r={fmt(order.subtotal)} />
         {order.discount > 0 && <Line l={order.couponCode ? `Coupon ${order.couponCode}` : "Discount"} r={`-${fmt(order.discount)}`} />}
-        {order.tax > 0 && <Line l={tax.inclusive ? `${tax.label} incl.` : tax.label} r={fmt(order.tax)} />}
+        {order.tax > 0 && <Line l={order.pos?.gstRate !== undefined ? `GST ${order.pos.gstRate}%` : tax.inclusive ? `${tax.label} incl.` : tax.label} r={fmt(order.tax)} />}
         {order.pos?.roundOff ? <Line l="Round off" r={`${order.pos.roundOff > 0 ? "+" : "-"}${fmt(Math.abs(order.pos.roundOff), { decimals: 2 })}`} /> : null}
         <div className="flex justify-between border-t border-black pt-1 text-sm font-black">
           <span>TOTAL</span>

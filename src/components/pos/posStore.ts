@@ -18,6 +18,9 @@ interface PosState {
   customerId: string;
   discount: CartDiscount;
   held: HeldSale[];
+  /** GST % applied to the whole bill (after discount). Defaults to 0%; kept between sales. */
+  gstRate: number;
+  setGstRate: (rate: number) => void;
   /** Adds units to a line (merging same product/size/colour). */
   addItem: (productId: string, size: string, color: string, quantity?: number) => void;
   setQuantity: (lineId: string, quantity: number) => void;
@@ -37,6 +40,8 @@ export const usePosStore = create<PosState>()(
     (set, get) => ({
       ...EMPTY,
       held: [],
+      gstRate: 0,
+      setGstRate: (gstRate) => set({ gstRate }),
       addItem: (productId, size, color, quantity = 1) =>
         set((s) => {
           const id = lineKey(productId, size, color);
@@ -85,7 +90,7 @@ export const usePosStore = create<PosState>()(
     {
       name: `${STORAGE_PREFIX}pos`,
       storage: createJSONStorage(() => localStorage),
-      partialize: (s) => ({ lines: s.lines, customerId: s.customerId, discount: s.discount, held: s.held }) as PosState,
+      partialize: (s) => ({ lines: s.lines, customerId: s.customerId, discount: s.discount, held: s.held, gstRate: s.gstRate }) as PosState,
     },
   ),
 );

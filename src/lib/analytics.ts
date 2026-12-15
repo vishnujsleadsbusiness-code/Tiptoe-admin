@@ -267,6 +267,8 @@ export interface ProfitSummary {
   margin: number;
   units: number;
   orders: number;
+  /** GST collected on these sales (sales incl. GST minus sales before GST). */
+  gst: number;
 }
 
 export function summarizeProfit(lines: SaleLine[]): ProfitSummary {
@@ -280,7 +282,7 @@ export function summarizeProfit(lines: SaleLine[]): ProfitSummary {
     s.units += l.units;
     orders.add(l.orderId);
   }
-  return { ...s, margin: s.net ? (s.profit / s.net) * 100 : 0, orders: orders.size };
+  return { ...s, margin: s.net ? (s.profit / s.net) * 100 : 0, orders: orders.size, gst: Math.max(0, s.sales - s.net) };
 }
 
 export interface ProductProfitRow extends ProfitSummary {

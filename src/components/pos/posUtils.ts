@@ -86,6 +86,8 @@ export function computeTotals(
   discount: CartDiscount,
   coupons: Coupon[],
   tax: StoreSettings["tax"],
+  /** Bill-level GST % picked on the POS. When given, it replaces the per-product rates. */
+  gstRate?: number,
 ): PosTotals {
   const rows: TotalsLine[] = [];
   for (const line of lines) {
@@ -116,12 +118,36 @@ export function computeTotals(
   }
   disc = round2(Math.min(disc, subtotal));
 
+  if (gstRate !== undefined) {
+    // POS GST dropdown: the chosen % of the amount after discount, added on top of the bill.
+    const taxable = round2(subtotal - disc);
+    const gst = round2((taxable * Math.max(0, gstRate)) / 100);
+    const exactBill = round2(taxable + gst);
+    const totalBill = Math.round(exactBill);
+    return {
+      rows,
+      units,
+      subtotal,
+      discount: disc,
+      discountLabel,
+      coupon,
+      couponError,
+      tax: gst,
+      taxLabel: `GST (${gstRate}%)`,
+      taxInclusive: false,
+      roundOff: round2(totalBill - exactBill),
+      total: totalBill,
+    };
+  }
+
+  // Per-product GST from Settings (used when no bill-level rate is given).
   let taxAmount = 0;
   if (tax.enabled && subtotal > 0) {
     const ratio = (subtotal - disc) / subtotal;
     for (const r of rows) {
       const base = r.amount * ratio;
-      const rate = (r.product.taxPercent || tax.rate) / 100;
+      // The product's own GST wins, including 0%. (Was `taxPercent || tax.rate`, which turned 0% into the 18% store default.)
+      const rate = (Number.isFinite(r.product.taxPercent) ? r.product.taxPercent : tax.rate) / 100;
       taxAmount += tax.inclusive ? base - base / (1 + rate) : base * rate;
     }
   }
