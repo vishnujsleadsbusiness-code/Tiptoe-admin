@@ -24,7 +24,22 @@ import { useSimulatedLoading } from "@/hooks/useSimulatedLoading";
 import { useOrderStore } from "@/store/entities";
 import { toast } from "@/store/ui";
 import type { Order } from "@/types";
-import { formatDate, formatTime } from "@/utils/format";
+import { formatDate, formatTime, toDateInput } from "@/utils/format";
+import { cn } from "@/utils/cn";
+
+/** Quick date ranges for the From/To filter (Today = daily). */
+const DATE_PRESETS = [
+  { label: "Today", days: 1 },
+  { label: "7D", days: 7 },
+  { label: "30D", days: 30 },
+  { label: "All", days: 0 },
+] as const;
+
+/** From/To strings for a preset. Module-level: reads the clock, which render must not do. */
+function presetDates(days: number) {
+  if (!days) return { from: "", to: "" };
+  return { from: toDateInput(new Date(Date.now() - (days - 1) * 86_400_000)), to: toDateInput(new Date()) };
+}
 import { downloadCSV } from "@/utils/helpers";
 import { orderQuantity, orderSearchText, orderToCsvRow } from "./orderUtils";
 
@@ -264,7 +279,27 @@ export function PosOrdersList() {
         selectable
         onRowClick={(o) => router.push(`/orders/${o.id}`)}
         toolbar={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex rounded-xl border border-line bg-bg/60 p-1" role="group" aria-label="Date range preset">
+              {DATE_PRESETS.map((p) => {
+                const d = presetDates(p.days);
+                const active = from === d.from && to === d.to;
+                return (
+                  <button
+                    key={p.label}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => {
+                      setFrom(d.from);
+                      setTo(d.to);
+                    }}
+                    className={cn("cursor-pointer whitespace-nowrap rounded-lg px-2.5 py-1 text-xs font-medium transition-colors", active ? "bg-accent text-accent-fg" : "text-muted hover:text-fg")}
+                  >
+                    {p.label}
+                  </button>
+                );
+              })}
+            </div>
             <Input type="date" aria-label="From date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} className="w-36" />
             <span className="text-xs text-subtle">to</span>
             <Input type="date" aria-label="To date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} className="w-36" />

@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect } from "react";
-import { persistSeedData, upgradeCostPrices, upgradeLegacyPhotos, upgradeRemoveDrafts } from "@/store/actions";
+import { applyLightDefault, clearSampleData, persistSeedData, upgradeCostPrices, upgradeLegacyPhotos, upgradeRemoveDrafts } from "@/store/actions";
+import { usePosStore } from "@/components/pos/posStore";
 import { useSettingsStore } from "@/store/settings";
 
 /** Dark-mode surface presets (light mode uses its own palette from globals.css). */
@@ -18,6 +19,12 @@ export function ThemeSync() {
   const theme = useSettingsStore((s) => s.settings.theme);
 
   useEffect(() => {
+    // One time: the old sample (static) data is removed and lists start empty; the POS bill is emptied too.
+    if (clearSampleData()) {
+      usePosStore.getState().clear();
+      usePosStore.setState({ held: [] });
+    }
+    applyLightDefault(); // one time: light mode becomes the default
     persistSeedData();
     upgradeLegacyPhotos();
     upgradeCostPrices();
@@ -26,7 +33,7 @@ export function ThemeSync() {
 
   useEffect(() => {
     const root = document.documentElement;
-    const mode = theme.mode ?? "dark";
+    const mode = theme.mode ?? "light"; // was ?? "dark"
     root.dataset.theme = mode;
     root.style.setProperty("--color-accent", theme.accent);
     if (mode === "dark") {

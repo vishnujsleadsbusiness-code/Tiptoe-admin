@@ -2,13 +2,13 @@
 
 import { ArrowRight, TrendingUp } from "lucide-react";
 import { useMemo, useState } from "react";
-import { CHANNEL_OPTIONS, DEFAULT_CHANNEL } from "@/components/reports/ProfitReport";
-import { ButtonLink, Card, CardHeader, Img, Select } from "@/components/ui";
+import { /* CHANNEL_OPTIONS, // phase 1: Channel dropdown hidden */ DEFAULT_CHANNEL } from "@/components/reports/ProfitReport";
+import { ButtonLink, Card, CardHeader, Img, Input, Select } from "@/components/ui";
 import { useCurrency } from "@/hooks/useCurrency";
 import { productProfit, saleLines, summarizeProfit } from "@/lib/analytics";
 import type { Order, Product } from "@/types";
 import { cn } from "@/utils/cn";
-import { formatNumber } from "@/utils/format";
+import { formatNumber, toDateInput } from "@/utils/format";
 
 const PERIODS = [
   { value: "today", label: "Today", days: 1 },
@@ -17,6 +17,7 @@ const PERIODS = [
   { value: "90d", label: "90D", days: 90 },
   { value: "12m", label: "12M", days: 365 },
   { value: "all", label: "All", days: 0 },
+  { value: "custom", label: "Custom", days: 0 },
 ] as const;
 type Period = (typeof PERIODS)[number]["value"];
 
@@ -32,18 +33,35 @@ function periodStart(period: Period) {
   return d.getTime();
 }
 
+/** From/to timestamps for the period; "custom" uses the picked dates (whole days, either order). */
+function periodRange(period: Period, customFrom: string, customTo: string) {
+  if (period === "custom" && customFrom && customTo) {
+    const a = new Date(`${customFrom}T00:00:00`).getTime();
+    const b = new Date(`${customTo}T00:00:00`).getTime();
+    const from = Math.min(a, b);
+    const to = Math.max(a, b) + 86_400_000 - 1;
+    return { from, to };
+  }
+  return { from: periodStart(period), to: Infinity };
+}
+
+function defaultCustom() {
+  return { from: toDateInput(new Date(Date.now() - 6 * 86_400_000)), to: toDateInput(new Date()) };
+}
+
 /** Dashboard panel: total sales and profit, filterable by period, product and channel. */
 export function ProfitPanel({ orders, products }: { orders: Order[]; products: Product[] }) {
   const fmt = useCurrency();
   const [period, setPeriod] = useState<Period>("30d");
   const [productId, setProductId] = useState("");
-  const [channel, setChannel] = useState<string>(DEFAULT_CHANNEL); // phase 1: was useState("") (all channels)
+  const [custom, setCustom] = useState(defaultCustom);
+  const [channel] = useState<string>(DEFAULT_CHANNEL); // phase 1: was [channel, setChannel] = useState("") (all channels); the Channel dropdown is hidden
 
   const allLines = useMemo(() => saleLines(orders), [orders]);
   const lines = useMemo(() => {
-    const from = periodStart(period);
-    return allLines.filter((l) => +new Date(l.createdAt) >= from && (!productId || l.productId === productId) && (!channel || l.channel === channel));
-  }, [allLines, period, productId, channel]);
+    const { from, to } = periodRange(period, custom.from, custom.to);
+    return allLines.filter((l) => +new Date(l.createdAt) >= from && +new Date(l.createdAt) <= to && (!productId || l.productId === productId) && (!channel || l.channel === channel));
+  }, [allLines, period, custom, productId, channel]);
   const total = useMemo(() => summarizeProfit(lines), [lines]);
   const rows = useMemo(() => productProfit(lines, products).slice(0, 6), [lines, products]);
   const productOptions = useMemo(() => [...products].sort((a, b) => a.name.localeCompare(b.name)), [products]);
@@ -67,7 +85,7 @@ export function ProfitPanel({ orders, products }: { orders: Order[]; products: P
           </ButtonLink>
         }
       />
-      <div className="flex flex-col gap-3 px-5 pb-4 lg:flex-row lg:items-center">
+      <div className="flex flex-col gap-3 px-5 pb-4 lg:flex-row lg:flex-wrap lg:items-center">
         <div className="flex w-fit max-w-full overflow-x-auto rounded-xl border border-line bg-bg/60 p-1" role="group" aria-label="Period">
           {PERIODS.map((p) => (
             <button
@@ -81,9 +99,18 @@ export function ProfitPanel({ orders, products }: { orders: Order[]; products: P
             </button>
           ))}
         </div>
-        <div className="grid min-w-0 flex-1 gap-2 sm:grid-cols-2 lg:ml-auto lg:max-w-md">
+        {period === "custom" && (
+          <div className="flex flex-wrap items-center gap-2">
+            <Input type="date" aria-label="From date" value={custom.from} max={custom.to} onChange={(e) => setCustom((c) => ({ ...c, from: e.target.value }))} className="h-9 w-40" />
+            <span className="text-xs text-subtle">to</span>
+            <Input type="date" aria-label="To date" value={custom.to} min={custom.from} onChange={(e) => setCustom((c) => ({ ...c, to: e.target.value }))} className="h-9 w-40" />
+          </div>
+        )}
+        <div className="grid min-w-0 flex-1 gap-2 lg:ml-auto lg:max-w-xs" /* phase 1: was sm:grid-cols-2 lg:max-w-md (Product + Channel) */>
           <Select aria-label="Product" value={productId} onChange={(e) => setProductId(e.target.value)} placeholder="All products" options={productOptions.map((p) => ({ label: p.name, value: p.id }))} />
+          {/* Phase 1: In-store (POS) is the only channel, so a one-choice dropdown is hidden.
           <Select aria-label="Channel" value={channel} onChange={(e) => setChannel(e.target.value)} options={CHANNEL_OPTIONS} />
+          */}
         </div>
       </div>
 

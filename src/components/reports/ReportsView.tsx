@@ -33,6 +33,7 @@ const TABS = [
 type TabValue = (typeof TABS)[number]["value"];
 
 const PRESETS = [
+  { value: "today", label: "Today", days: 1 },
   { value: "7d", label: "7D", days: 7 },
   { value: "30d", label: "30D", days: 30 },
   { value: "90d", label: "90D", days: 90 },
@@ -131,7 +132,7 @@ export function ReportsView() {
         </div>
         <div className="flex flex-wrap items-center gap-3 text-xs text-muted">
           <span>
-            {formatDate(range.from)} – {formatDate(range.to)} · <span className="text-fg">{rangedOrders.length}</span> orders
+            {formatDate(range.from)} – {formatDate(range.to)} · <span className="text-fg">{rangedOrders.length}</span> {rangedOrders.length === 1 ? "order" : "orders"}
           </span>
           <select
             value={granularity}

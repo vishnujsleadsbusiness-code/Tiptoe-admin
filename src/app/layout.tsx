@@ -23,12 +23,16 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#090B10",
-  colorScheme: "dark",
+  themeColor: "#F4F5F7", // was "#090B10" (dark)
+  colorScheme: "light dark", // was "dark"
 };
 
-/** Runs before first paint so a saved light/dark preference never flashes. */
-const THEME_SCRIPT = `try{var s=JSON.parse(localStorage.getItem("tiptoe:settings")||"null");var t=s&&s.state&&s.state.settings&&s.state.settings.theme;var r=document.documentElement;r.dataset.theme=(t&&t.mode)||"dark";if(t&&t.accent)r.style.setProperty("--color-accent",t.accent)}catch(e){}`;
+/**
+ * Runs before first paint so a saved light/dark preference never flashes.
+ * Light is the default: until the one-time switch to light has run (tiptoe:light-default), start in light.
+ * Was: r.dataset.theme=(t&&t.mode)||"dark"
+ */
+const THEME_SCRIPT = `try{var s=JSON.parse(localStorage.getItem("tiptoe:settings")||"null");var t=s&&s.state&&s.state.settings&&s.state.settings.theme;var r=document.documentElement;r.dataset.theme=localStorage.getItem("tiptoe:light-default")?((t&&t.mode)||"light"):"light";if(t&&t.accent)r.style.setProperty("--color-accent",t.accent)}catch(e){}`;
 
 function BootScreen() {
   return (
@@ -44,7 +48,7 @@ function BootScreen() {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" data-theme="dark" suppressHydrationWarning className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
+    <html lang="en" data-theme="light" /* was "dark" */ suppressHydrationWarning className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>

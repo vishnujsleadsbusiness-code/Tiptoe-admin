@@ -4,7 +4,7 @@ import { motion } from "framer-motion";
 import { ArrowRight, CalendarDays, ChartColumn, Plus, ShoppingBag } from "lucide-react";
 import Link from "next/link";
 
-const HERO_PHOTO = "/images/banners/runner-2.jpg";
+// const HERO_PHOTO = "/images/banners/runner-2.jpg"; // banner photo removed
 
 interface WelcomeHeroProps {
   greeting: string;
@@ -12,14 +12,15 @@ interface WelcomeHeroProps {
   dateLabel: string;
   pending: number;
   lowStock: number;
-  snapshot: { label: string; value: string }[];
+  /** Removed from the banner (today's numbers are in the Today cards below it). Kept optional for restoring. */
+  snapshot?: { label: string; value: string }[];
 }
 
 /**
  * Branded welcome banner at the top of the dashboard.
  * It keeps its own dark, on-brand palette in both light and dark mode.
  */
-// eslint-disable-next-line @typescript-eslint/no-unused-vars -- phase 1: the pending-orders text is commented out; the prop is kept for restoring it.
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- phase 1: the pending-orders text and snapshot boxes are commented out; the props are kept for restoring them.
 export function WelcomeHero({ greeting, firstName, dateLabel, pending, lowStock, snapshot }: WelcomeHeroProps) {
   return (
     <motion.section
@@ -28,7 +29,7 @@ export function WelcomeHero({ greeting, firstName, dateLabel, pending, lowStock,
       transition={{ duration: 0.4, ease: "easeOut" }}
       className="relative mb-6 overflow-hidden rounded-3xl border border-white/10 bg-[#0d1016] text-white"
     >
-      {/* Photo backdrop */}
+      {/* Banner photo removed (kept here, commented, to restore):
       <motion.img
         src={HERO_PHOTO}
         alt=""
@@ -39,13 +40,14 @@ export function WelcomeHero({ greeting, firstName, dateLabel, pending, lowStock,
         className="pointer-events-none absolute inset-y-0 right-0 h-full w-full object-cover opacity-60 sm:opacity-80 lg:w-[62%]"
       />
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0d1016] via-[#0d1016]/70 to-[#0d1016]/30 lg:bg-gradient-to-r lg:from-[#0d1016] lg:from-40% lg:via-[#0d1016]/70 lg:via-60% lg:to-transparent" />
+      */}
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(55%_80%_at_85%_20%,color-mix(in_oklab,var(--color-accent)_18%,transparent),transparent_70%)]" />
       <div className="pointer-events-none absolute inset-0 opacity-[0.06] [background-image:linear-gradient(#fff_1px,transparent_1px),linear-gradient(90deg,#fff_1px,transparent_1px)] [background-size:36px_36px]" />
       <span className="pointer-events-none absolute -bottom-6 right-4 select-none text-[120px] font-black leading-none tracking-tighter text-white/[0.035] sm:text-[160px]">
         TIPTOE
       </span>
 
-      <div className="relative grid gap-6 p-6 sm:p-8 lg:grid-cols-[1.3fr_1fr] lg:items-center">
+      <div className="relative grid gap-6 p-6 sm:p-8" /* was lg:grid-cols-[1.3fr_1fr] lg:items-center (text + snapshot boxes) */>
         <div>
           <p className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[11px] font-medium text-white/70">
             <CalendarDays className="h-3.5 w-3.5" /> {dateLabel}
@@ -91,6 +93,7 @@ export function WelcomeHero({ greeting, firstName, dateLabel, pending, lowStock,
           </div>
         </div>
 
+        {/* Snapshot boxes (Today, Orders today, AOV · 30d) removed from the banner; today's numbers are in the Today cards.
         <div className="relative">
           <div className="relative grid grid-cols-3 gap-2 lg:mt-32">
             {snapshot.map((s) => (
@@ -101,6 +104,7 @@ export function WelcomeHero({ greeting, firstName, dateLabel, pending, lowStock,
             ))}
           </div>
         </div>
+        */}
       </div>
     </motion.section>
   );

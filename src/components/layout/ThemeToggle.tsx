@@ -7,7 +7,7 @@ import { cn } from "@/utils/cn";
 
 /** Day / Night mode switch shown in the top bar. */
 export function ThemeToggle({ className }: { className?: string }) {
-  const mode = useSettingsStore((s) => s.settings.theme.mode ?? "dark");
+  const mode = useSettingsStore((s) => s.settings.theme.mode ?? "light"); // was ?? "dark"
   const updateSection = useSettingsStore((s) => s.updateSection);
   const dark = mode === "dark";
   const label = dark ? "Switch to light mode" : "Switch to dark mode";

@@ -6,6 +6,9 @@ import {
   IndianRupee,
   Package,
   PiggyBank,
+  CalendarClock,
+  ReceiptText,
+  TrendingUp,
   HandCoins,
   PackageX,
   ShoppingBag,
@@ -54,6 +57,7 @@ function computeKpis(orders: Order[], products: Product[], customers: Customer[]
   const valid30 = last30.filter(isRevenueOrder);
   const profit = summarizeProfit(saleLines(orders));
   const profitOf = (list: Order[]) => summarizeProfit(saleLines(list)).profit;
+  const todayProfit = summarizeProfit(saleLines(today));
   return {
     profit: profit.profit,
     margin: profit.margin,
@@ -62,6 +66,10 @@ function computeKpis(orders: Order[], products: Product[], customers: Customer[]
     gstCollected: summarizeProfit(saleLines(last30.filter((o) => o.channel === "pos"))).gst,
     todayRevenue: rev(today),
     todayOrders: today.length,
+    /** Today: profit (net sales before GST minus original cost), margin and pairs sold. */
+    todayProfit: todayProfit.profit,
+    todayMargin: todayProfit.margin,
+    todayUnits: todayProfit.units,
     aov30: valid30.length ? rev(valid30) / valid30.length : 0,
     revenue: rev(orders),
     revenueDelta: pctChange(rev(last30), rev(prev30)),
@@ -105,17 +113,25 @@ export function DashboardView() {
         dateLabel={new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
         pending={kpi.pending}
         lowStock={kpi.lowStock}
+        /* Banner boxes removed; today's numbers are in the Today cards below.
         snapshot={[
           { label: "Today", value: fmt(kpi.todayRevenue, { compact: true }) },
           { label: "Orders today", value: formatNumber(kpi.todayOrders) },
           { label: "AOV · 30d", value: fmt(kpi.aov30, { compact: true }) },
         ]}
+        */
       />
 
       {loading ? (
         <DashboardSkeleton />
       ) : (
         <div className="space-y-5">
+          {/* Today: sales amount, number of orders and profit */}
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 [&>*:last-child]:col-span-2 sm:[&>*:last-child]:col-span-1">
+            <StatCard index={0} label="Today's sales" value={fmt(kpi.todayRevenue)} icon={<CalendarClock />} hint={`${formatNumber(kpi.todayUnits)} ${kpi.todayUnits === 1 ? "pair" : "pairs"} sold today`} href="/pos-orders" />
+            <StatCard index={1} label="Today's orders" value={formatNumber(kpi.todayOrders)} icon={<ReceiptText />} tone="info" hint="Bills made today" href="/pos-orders" />
+            <StatCard index={2} label="Today's profit" value={fmt(kpi.todayProfit)} icon={<TrendingUp />} tone="success" hint={`${kpi.todayMargin.toFixed(1)}% margin · before GST`} href="/reports?tab=profit" />
+          </div>
           <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
             <StatCard index={0} highlight label="Total Sales" value={fmt(kpi.revenue)} icon={<IndianRupee />} delta={kpi.revenueDelta} hint="last 30 days vs prior" href="/reports?tab=sales" />
             <StatCard index={1} label="Total Profit" value={fmt(kpi.profit)} icon={<PiggyBank />} tone="success" delta={kpi.profitDelta} hint={`${kpi.margin.toFixed(1)}% margin · 30 days vs prior`} href="/reports?tab=profit" />
@@ -178,6 +194,11 @@ export function DashboardView() {
 function DashboardSkeleton() {
   return (
     <div className="space-y-5">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 [&>*:last-child]:col-span-2 sm:[&>*:last-child]:col-span-1">
+        {Array.from({ length: 3 }, (_, i) => (
+          <Skeleton key={i} className="h-[124px] rounded-2xl" />
+        ))}
+      </div>
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         {Array.from({ length: 4 }, (_, i) => (
           <Skeleton key={i} className="h-[124px] rounded-2xl" />

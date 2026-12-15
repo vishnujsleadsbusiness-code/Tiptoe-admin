@@ -636,7 +636,7 @@ export function seedSettings(): StoreSettings {
     tax: { enabled: true, rate: 18, inclusive: false, label: "GST" },
     shipping: { flatRate: 99, freeShippingThreshold: 4999, expressRate: 249, estimatedDays: "3-5", codEnabled: true, codFee: 49 },
     profile: { name: "Aditi Rao", email: "admin@tiptoe.com", phone: "+91 98450 12345", role: "Super Admin", avatar: "" },
-    theme: { mode: "dark", accent: "#C6FF00", surface: "midnight", reduceMotion: false, compactTables: false },
+    theme: { mode: "light" /* was "dark" */, accent: "#C6FF00", surface: "midnight", reduceMotion: false, compactTables: false },
   };
 }
 

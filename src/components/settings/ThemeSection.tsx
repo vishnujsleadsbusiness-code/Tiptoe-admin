@@ -21,7 +21,7 @@ const ACCENTS = [
   { name: "Orange", hex: "#FB923C" },
 ];
 
-const DEFAULT_THEME: StoreSettings["theme"] = { mode: "dark", accent: "#C6FF00", surface: "midnight", reduceMotion: false, compactTables: false };
+const DEFAULT_THEME: StoreSettings["theme"] = { mode: "light" /* was "dark" */, accent: "#C6FF00", surface: "midnight", reduceMotion: false, compactTables: false };
 
 /** Theme changes apply instantly (live) through ThemeSync and persist to LocalStorage. */
 export function ThemeSection() {
@@ -71,7 +71,7 @@ export function ThemeSection() {
                 { mode: "dark", label: "Dark mode", hint: "Night · easy on the eyes", Icon: Moon, bg: "#090B10", card: "#171B25", line: "#292D38", text: "#FFFFFF" },
               ] as const
             ).map((m) => {
-              const active = (theme.mode ?? "dark") === m.mode;
+              const active = (theme.mode ?? "light") === m.mode;
               return (
                 <button
                   key={m.mode}

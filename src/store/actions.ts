@@ -476,6 +476,43 @@ export function upgradeCostPrices() {
   }
 }
 
+/**
+ * One-time clean-up: removes the old sample (static) data from browsers that saved it,
+ * so every list starts empty. Runs once per browser; anything added afterwards is kept.
+ */
+const SAMPLE_CLEARED_KEY = `${STORAGE_PREFIX}sample-data-cleared`;
+export function clearSampleData() {
+  if (localStorage.getItem(SAMPLE_CLEARED_KEY)) return false;
+  for (const store of [
+    useProductStore,
+    useCategoryStore,
+    useBrandStore,
+    useOrderStore,
+    useCustomerStore,
+    useCouponStore,
+    useBannerStore,
+    useReviewStore,
+    useStockHistoryStore,
+    useActivityStore,
+    useNotificationStore,
+  ]) {
+    (store.setState as (partial: object) => void)({ items: [] });
+  }
+  localStorage.setItem(SAMPLE_CLEARED_KEY, new Date().toISOString());
+  return true;
+}
+
+/** One-time switch to the new default theme (light) for browsers that saved dark before. */
+const LIGHT_DEFAULT_KEY = `${STORAGE_PREFIX}light-default`;
+export function applyLightDefault() {
+  if (localStorage.getItem(LIGHT_DEFAULT_KEY)) return;
+  const { settings } = useSettingsStore.getState();
+  if (settings.theme.mode !== "light") {
+    useSettingsStore.setState({ settings: { ...settings, theme: { ...settings.theme, mode: "light" } } });
+  }
+  localStorage.setItem(LIGHT_DEFAULT_KEY, "1");
+}
+
 export function resetDemoData() {
   const keep = new Set([`${STORAGE_PREFIX}auth`, `${STORAGE_PREFIX}session-active`]);
   Object.keys(localStorage)

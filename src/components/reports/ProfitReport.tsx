@@ -31,7 +31,7 @@ export function ProfitReport({ orders, from, to, granularity, products, categori
   const fmt = useCurrency();
   const [productId, setProductId] = useState("");
   const [categoryId, setCategoryId] = useState("");
-  const [channel, setChannel] = useState<string>(DEFAULT_CHANNEL); // phase 1: was useState("") (all channels)
+  const [channel] = useState<string>(DEFAULT_CHANNEL); // phase 1: was [channel, setChannel] = useState("") (all channels); the Channel dropdown is hidden
 
   const categoryOf = useMemo(() => new Map(products.map((p) => [p.id, p.categoryId])), [products]);
   const categoryName = useMemo(() => new Map(categories.map((c) => [c.id, c.name])), [categories]);
@@ -69,8 +69,10 @@ export function ProfitReport({ orders, from, to, granularity, products, categori
     { key: "category", header: "Category", hideBelow: "2xl", sortValue: (r) => categoryName.get(r.product?.categoryId ?? "") ?? "", cell: (r) => <span className="text-muted">{categoryName.get(r.product?.categoryId ?? "") ?? "—"}</span> },
     { key: "units", header: "Pairs", align: "right", sortValue: (r) => r.units, cell: (r) => <span className="tabular-nums">{formatNumber(r.units)}</span> },
     { key: "sales", header: "Sales", align: "right", sortValue: (r) => r.sales, cell: (r) => <span className="whitespace-nowrap tabular-nums">{fmt(r.sales)}</span> },
-    { key: "net", header: "Before GST", align: "right", hideBelow: "2xl", sortValue: (r) => r.net, cell: (r) => <span className="whitespace-nowrap tabular-nums text-muted">{fmt(r.net)}</span> },
+    // Was: { key: "net", header: "Before GST", align: "right", hideBelow: "2xl", … } placed before Original cost (hidden on laptops).
     { key: "cost", header: "Original cost", align: "right", sortValue: (r) => r.cost, cell: (r) => <span className="whitespace-nowrap tabular-nums text-muted">{fmt(r.cost)}</span> },
+    /* Net sales (after discounts, before GST), always shown, right before Profit: Profit = Net sales − Original cost. */
+    { key: "net", header: "Net sales", align: "right", sortValue: (r) => r.net, cell: (r) => <span className="whitespace-nowrap font-medium tabular-nums text-fg">{fmt(r.net)}</span> },
     {
       key: "profit",
       header: "Profit",
@@ -90,8 +92,9 @@ export function ProfitReport({ orders, from, to, granularity, products, categori
         Category: categoryName.get(r.product?.categoryId ?? "") ?? "",
         Pairs: r.units,
         "Sales (incl. GST)": Math.round(r.sales),
-        "Sales before GST": Math.round(r.net),
+        // "Sales before GST": Math.round(r.net), // was before Original Cost
         "Original Cost": Math.round(r.cost),
+        "Net Sales (before GST)": Math.round(r.net),
         Profit: Math.round(r.profit),
         "Margin %": Number(r.margin.toFixed(1)),
       })),
@@ -104,10 +107,12 @@ export function ProfitReport({ orders, from, to, granularity, products, categori
 
   return (
     <>
-      <div className="mb-5 grid gap-3 rounded-2xl border border-line bg-card p-4 sm:grid-cols-3">
+      <div className="mb-5 grid gap-3 rounded-2xl border border-line bg-card p-4 sm:grid-cols-2" /* phase 1: was sm:grid-cols-3 (with Channel) */>
         <Select aria-label="Category" value={categoryId} onChange={(e) => { setCategoryId(e.target.value); setProductId(""); }} placeholder="All categories" options={categories.map((c) => ({ label: c.name, value: c.id }))} />
         <Select aria-label="Product" value={productId} onChange={(e) => setProductId(e.target.value)} placeholder="All products" options={productOptions.map((p) => ({ label: `${p.name} · ${p.sku}`, value: p.id }))} />
+        {/* Phase 1: In-store (POS) is the only channel, so a one-choice dropdown is hidden.
         <Select aria-label="Channel" value={channel} onChange={(e) => setChannel(e.target.value)} options={CHANNEL_OPTIONS} />
+        */}
       </div>
 
       <div className="mb-5 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
