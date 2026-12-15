@@ -43,7 +43,7 @@ function NavContent({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?
   return (
     <div className="flex h-full flex-col">
       <nav className="flex-1 space-y-5 overflow-y-auto overflow-x-hidden px-3 py-4" aria-label="Main navigation">
-        {NAV_GROUPS.map((group) => (
+        {NAV_GROUPS.filter((g) => NAV_ITEMS.some((n) => n.group === g)).map((group) => (
           <div key={group}>
             {!collapsed ? (
               <p className="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-subtle/80">{group}</p>

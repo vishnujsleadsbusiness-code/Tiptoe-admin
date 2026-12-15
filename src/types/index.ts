@@ -29,8 +29,11 @@ export interface Product extends BaseEntity {
   brandId: ID;
   categoryId: ID;
   description: string;
+  /** Sale price (MRP). */
   price: number;
   discountPrice?: number | null;
+  /** Original (purchase) price per pair: what the shop paid. Used for profit. */
+  costPrice: number;
   taxPercent: number;
   images: string[];
   thumbnail: string;
@@ -128,6 +131,8 @@ export interface OrderItem {
   color: string;
   quantity: number;
   price: number;
+  /** Original (purchase) price per pair at the time of sale, for profit reports. */
+  cost?: number;
 }
 
 export interface OrderTimelineEntry {

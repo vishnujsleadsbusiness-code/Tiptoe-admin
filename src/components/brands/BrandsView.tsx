@@ -110,9 +110,10 @@ export function BrandsView() {
     {
       key: "description",
       header: "Description",
+      hideBelow: "3xl",
       cell: (b) => <p className="line-clamp-2 max-w-xs text-xs text-muted">{b.description}</p>,
     },
-    { key: "country", header: "Country", sortValue: (b) => b.country ?? "", cell: (b) => <span className="text-sm text-muted">{b.country || "—"}</span> },
+    { key: "country", header: "Country", hideBelow: "2xl", sortValue: (b) => b.country ?? "", cell: (b) => <span className="text-sm text-muted">{b.country || "—"}</span> },
     {
       key: "products",
       header: "Products",
@@ -139,6 +140,7 @@ export function BrandsView() {
     {
       key: "website",
       header: "Website",
+      hideBelow: "xl",
       cell: (b) =>
         b.website ? (
           <a href={b.website} target="_blank" rel="noopener noreferrer" className="inline-flex max-w-40 items-center gap-1 truncate text-xs text-muted hover:text-accent">
@@ -160,7 +162,7 @@ export function BrandsView() {
         </div>
       ),
     },
-    { key: "created", header: "Added", sortValue: (b) => +new Date(b.createdAt), cell: (b) => <span className="text-xs text-muted">{formatDate(b.createdAt)}</span> },
+    { key: "created", header: "Added", hideBelow: "3xl", sortValue: (b) => +new Date(b.createdAt), cell: (b) => <span className="text-xs text-muted">{formatDate(b.createdAt)}</span> },
     {
       key: "actions",
       header: "",

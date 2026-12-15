@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarRange, ChartColumn, IndianRupee, Layers, Package, ShoppingBag, Users } from "lucide-react";
+import { CalendarRange, ChartColumn, IndianRupee, Layers, Package, ShoppingBag, TrendingUp, Users } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { Input, PageHeader, Tabs } from "@/components/ui";
@@ -19,9 +19,11 @@ import {
   SalesReport,
   type ReportContext,
 } from "./tabs";
+import { ProfitReport } from "./ProfitReport";
 
 const TABS = [
   { value: "sales", label: "Sales", icon: <ChartColumn /> },
+  { value: "profit", label: "Profit", icon: <TrendingUp /> },
   { value: "revenue", label: "Revenue", icon: <IndianRupee /> },
   { value: "products", label: "Products", icon: <Package /> },
   { value: "categories", label: "Categories", icon: <Layers /> },
@@ -96,7 +98,7 @@ export function ReportsView() {
 
   return (
     <div>
-      <PageHeader title="Reports" description="Analyse sales, revenue, products, customers and orders for any period." />
+      <PageHeader title="Reports" description="Analyse sales, profit, revenue, products, customers and orders for any period." />
 
       <div className="mb-5 flex flex-col gap-3 rounded-2xl border border-line bg-card p-4 xl:flex-row xl:items-center xl:justify-between">
         <div className="flex flex-wrap items-center gap-3">
@@ -152,6 +154,7 @@ export function ReportsView() {
       ) : (
         <div key={`${tab}-${preset}`}>
           {tab === "sales" && <SalesReport {...ctx} />}
+          {tab === "profit" && <ProfitReport {...ctx} />}
           {tab === "revenue" && <RevenueReport {...ctx} />}
           {tab === "products" && <ProductReport {...ctx} />}
           {tab === "categories" && <CategoryReport {...ctx} />}

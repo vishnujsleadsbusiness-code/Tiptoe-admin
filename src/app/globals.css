@@ -1,6 +1,8 @@
 @import "tailwindcss";
 
 @theme {
+  /* Extra-wide screens (big monitors): extra table columns appear from here. */
+  --breakpoint-3xl: 112rem;
   --color-bg: #090b10;
   --color-sidebar: #10131b;
   --color-card: #171b25;

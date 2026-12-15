@@ -1,7 +1,9 @@
 "use client";
 
-import { ChevronDown, KeyRound, LogOut, Settings, Store, UserRound } from "lucide-react";
-import Link from "next/link";
+import { ChevronDown, LogOut } from "lucide-react";
+// Phase 1: Settings shortcuts are hidden (see below).
+// import { KeyRound, Settings, Store, UserRound } from "lucide-react";
+// import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { logActivity } from "@/store/actions";
 import { useAuthStore } from "@/store/auth";
@@ -23,6 +25,8 @@ export function ProfileMenu() {
     router.replace("/login");
   };
 
+  // Phase 1: used by the hidden Settings shortcuts.
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const link = "flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-muted transition-colors hover:bg-card-2 hover:text-fg [&>svg]:h-4 [&>svg]:w-4";
 
   return (
@@ -56,6 +60,7 @@ export function ProfileMenu() {
               <p className="truncate text-xs text-subtle">{profile.email}</p>
             </div>
           </div>
+          {/* Phase 1: Settings is hidden, so its shortcuts are commented out.
           <div className="py-1">
             <Link href="/settings?tab=profile" onClick={close} className={link}>
               <UserRound /> My Profile
@@ -70,7 +75,8 @@ export function ProfileMenu() {
               <Settings /> All Settings
             </Link>
           </div>
-          <div className="border-t border-line pt-1">
+          */}
+          <div className="pt-1">
             <button
               type="button"
               onClick={() => {

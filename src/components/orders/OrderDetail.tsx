@@ -212,7 +212,7 @@ function OrderItemsCard({ order }: { order: Order }) {
         icon={<ShoppingBag />}
       />
       <div className="mt-4 overflow-x-auto">
-        <table className="w-full min-w-[640px] text-sm">
+        <table className="w-full min-w-[560px] text-sm">
           <thead>
             <tr className="border-y border-line bg-bg/40 text-[11px] uppercase tracking-wider text-subtle">
               <th className="px-5 py-2.5 text-left font-semibold">Product</th>

@@ -35,7 +35,7 @@ export function RecentOrders({ orders }: { orders: Order[] }) {
   const recent = orders.slice(0, 7);
   return (
     <Card className="h-full overflow-hidden">
-      <CardHeader title="Recent Orders" description="Latest purchases across the store" action={viewAll("/orders")} />
+      <CardHeader title="Recent Orders" description="Latest purchases across the store" action={viewAll("/pos-orders") /* phase 1: was "/orders" (Online Orders hidden) */} />
       {/* Mobile: compact list */}
       <ul className="mt-4 divide-y divide-line/60 border-t border-line sm:hidden">
         {recent.map((o) => (
@@ -231,7 +231,7 @@ export function LowStockAlerts({ products }: { products: Product[] }) {
         title="Low Stock Alerts"
         description="Products at or below threshold"
         icon={<TriangleAlert />}
-        action={viewAll("/inventory")}
+        action={viewAll("/products") /* phase 1: was "/inventory" (Inventory hidden) */}
       />
       <ul className="space-y-2.5 p-5">
         {rows.map((p) => (

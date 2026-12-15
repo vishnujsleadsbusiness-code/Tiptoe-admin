@@ -17,7 +17,12 @@ export interface Column<T> {
   align?: "left" | "right" | "center";
   className?: string;
   headerClassName?: string;
+  /** Hide this column in the desktop table below a screen width (it still shows in the phone card view). */
+  hideBelow?: "lg" | "xl" | "2xl" | "3xl";
 }
+
+const HIDE_BELOW = { lg: "hidden lg:table-cell", xl: "hidden xl:table-cell", "2xl": "hidden 2xl:table-cell", "3xl": "hidden 3xl:table-cell" } as const;
+const hideClass = (c: { hideBelow?: keyof typeof HIDE_BELOW }) => (c.hideBelow ? HIDE_BELOW[c.hideBelow] : undefined);
 
 export interface FilterDef<T> {
   key: string;
@@ -27,6 +32,8 @@ export interface FilterDef<T> {
 }
 
 interface DataTableProps<T> {
+  /** Narrowest the desktop table may get before it scrolls sideways (px). */
+  minTableWidth?: number;
   data: T[];
   columns: Column<T>[];
   rowKey?: (row: T) => string;
@@ -50,6 +57,7 @@ interface DataTableProps<T> {
 const alignClass = { left: "text-left", right: "text-right", center: "text-center" };
 
 export function DataTable<T extends { id: string }>({
+  minTableWidth = 720,
   data,
   columns,
   rowKey = (r) => r.id,
@@ -319,8 +327,9 @@ export function DataTable<T extends { id: string }>({
       </div>
 
       {/* Desktop / tablet: table */}
-      <div className="hidden overflow-x-auto md:block">
-        <table className="w-full min-w-[720px] border-collapse text-sm">
+      {/* relative: keeps absolutely positioned bits (the visually hidden checkbox inputs) inside the scroll area, so a wide table never widens the page */}
+      <div className="relative hidden overflow-x-auto md:block">
+        <table className="w-full border-collapse text-sm" style={{ minWidth: minTableWidth }}>
           <thead>
             <tr className="border-b border-line bg-bg/40">
               {selectable && (
@@ -343,6 +352,7 @@ export function DataTable<T extends { id: string }>({
                       "whitespace-nowrap px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-subtle",
                       alignClass[c.align ?? "left"],
                       c.headerClassName,
+                      hideClass(c),
                     )}
                   >
                     {c.sortValue ? (
@@ -380,7 +390,7 @@ export function DataTable<T extends { id: string }>({
                     </td>
                   )}
                   {columns.map((c, j) => (
-                    <td key={c.key} className={cellPad}>
+                    <td key={c.key} className={cn(cellPad, hideClass(c))}>
                       <Skeleton className={cn("h-4", j === 0 ? "w-40" : "w-20")} />
                     </td>
                   ))}
@@ -425,7 +435,7 @@ export function DataTable<T extends { id: string }>({
                       </td>
                     )}
                     {columns.map((c) => (
-                      <td key={c.key} className={cn(cellPad, "align-middle text-fg", alignClass[c.align ?? "left"], c.className)}>
+                      <td key={c.key} className={cn(cellPad, "align-middle text-fg", alignClass[c.align ?? "left"], c.className, hideClass(c))}>
                         {c.cell(row)}
                       </td>
                     ))}

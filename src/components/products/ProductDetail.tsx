@@ -36,11 +36,12 @@ import {
   StatusBadge,
 } from "@/components/ui";
 import { useCurrency } from "@/hooks/useCurrency";
+import { saleLines } from "@/lib/analytics";
 import { useBrandStore, useCategoryStore, useOrderStore, useProductStore, useReviewStore } from "@/store/entities";
 import { cn } from "@/utils/cn";
 import { formatDate, formatNumber, timeAgo } from "@/utils/format";
 import { ModelPreview } from "./ModelViewer";
-import { STOCK_LABEL, stockLevel, useProductActions } from "./productUtils";
+import { STOCK_LABEL, stockLevel, unitMargin, unitProfit, useProductActions } from "./productUtils";
 
 export function ProductDetail() {
   const { id } = useParams<{ id: string }>();
@@ -58,9 +59,10 @@ export function ProductDetail() {
   const product = useMemo(() => products.find((p) => p.id === id), [products, id]);
 
   const sales = useMemo(() => {
-    if (!product) return { revenue: 0, orders: 0, units: 0 };
+    if (!product) return { revenue: 0, orders: 0, units: 0, profit: 0 };
     let revenue = 0;
     let units = 0;
+    let profit = 0;
     let count = 0;
     for (const o of orders) {
       if (o.status === "Cancelled" || o.status === "Returned") continue;
@@ -72,7 +74,9 @@ export function ProductDetail() {
         units += it.quantity;
       }
     }
-    return { revenue, orders: count, units };
+    // Profit after order discounts, before GST (same rule as the reports).
+    for (const l of saleLines(orders)) if (l.productId === product.id) profit += l.profit;
+    return { revenue, orders: count, units, profit };
   }, [orders, product]);
 
   const productReviews = useMemo(
@@ -199,9 +203,12 @@ export function ProductDetail() {
                 )}
               </div>
               <dl className="mt-4 grid grid-cols-3 gap-3 rounded-xl border border-line bg-bg/40 p-3 text-sm">
-                <InfoItem label="Regular" value={fmt(product.price)} />
+                <InfoItem label="Original price" value={product.costPrice ? fmt(product.costPrice) : "—"} />
+                <InfoItem label="Sale price" value={fmt(product.price)} />
+                <InfoItem label="Profit / pair" value={product.costPrice ? `${fmt(unitProfit(product))} · ${unitMargin(product).toFixed(0)}%` : "—"} />
                 <InfoItem label={`GST ${product.taxPercent}%`} value={fmt(tax, { decimals: 2 })} />
                 <InfoItem label="Incl. tax" value={fmt(selling + tax, { decimals: 2 })} />
+                <InfoItem label="Profit earned" value={fmt(sales.profit)} />
               </dl>
             </CardBody>
           </Card>
@@ -283,11 +290,13 @@ export function ProductDetail() {
             icon={<MessageSquareText />}
             title="Recent reviews"
             description={`${productReviews.length} total`}
+            /* Phase 1: Reviews is hidden from the menu.
             action={
               <ButtonLink href="/reviews" variant="ghost" size="sm">
                 Moderate
               </ButtonLink>
             }
+            */
           />
           <CardBody className="space-y-3">
             {productReviews.length === 0 ? (

@@ -174,6 +174,12 @@ function colorsFor(palette: number): ColorOption[] {
 }
 
 /** Position of a product within its silhouette group, so each product gets its own photo. */
+/** Demo original (purchase) price: 50–62% of the sale price, rounded to ₹10. Deterministic per product. */
+export function seedCostPrice(price: number, index: number) {
+  const ratio = 0.5 + ((index * 7) % 13) / 100;
+  return Math.max(10, Math.round((price * ratio) / 10) * 10);
+}
+
 function photoSeed(index: number, variant: ShoeVariant) {
   return PRODUCT_DEFS.slice(0, index).filter((d) => d.variant === variant).length;
 }
@@ -230,6 +236,7 @@ export function seedProducts(): Product[] {
       description: `The ${brand.name} ${d.name} pairs ${d.material.toLowerCase()} construction with a cushioned, responsive midsole. Designed for ${d.type.toLowerCase()} with a secure fit, breathable comfort and a premium finish that transitions effortlessly from performance to lifestyle.`,
       price: d.price,
       discountPrice,
+      costPrice: seedCostPrice(d.price, i),
       taxPercent: d.price > 1000 ? 18 : 12,
       images: [0, 1, 2].map((v) => shoeToken(d.palette, d.variant, v, photoSeed(i, d.variant))),
       thumbnail: shoeToken(d.palette, d.variant, 0, photoSeed(i, d.variant)),
@@ -338,6 +345,7 @@ export function seedOrders(products: Product[], customers: Customer[]): Order[] 
         color,
         quantity: rand() < 0.85 ? 1 : 2,
         price: p.discountPrice ?? p.price,
+        cost: p.costPrice,
       };
     });
     const subtotal = items.reduce((a, it) => a + it.price * it.quantity, 0);

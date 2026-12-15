@@ -54,11 +54,13 @@ export function WelcomeHero({ greeting, firstName, dateLabel, pending, lowStock,
           </h1>
           <p className="mt-2 max-w-lg text-sm leading-relaxed text-white/65">
             You have{" "}
-            <Link href="/orders?status=Pending" className="font-semibold text-white underline decoration-[var(--color-accent)] decoration-2 underline-offset-4">
+            {/* Phase 1: Online Orders is hidden. <Link href="/orders?status=Pending"> */}
+            <span className="font-semibold text-white">
               {pending} pending {pending === 1 ? "order" : "orders"}
-            </Link>{" "}
+            </span>{" "}
             and{" "}
-            <Link href="/inventory" className="font-semibold text-white underline decoration-[var(--color-accent)] decoration-2 underline-offset-4">
+            {/* Phase 1: Inventory is hidden, so this links to Products. <Link href="/inventory"> */}
+            <Link href="/products" className="font-semibold text-white underline decoration-[var(--color-accent)] decoration-2 underline-offset-4">
               {lowStock} {lowStock === 1 ? "product" : "products"} running low
             </Link>
             . Here&apos;s your store at a glance.
@@ -71,11 +73,12 @@ export function WelcomeHero({ greeting, firstName, dateLabel, pending, lowStock,
             >
               <Plus className="h-4 w-4" /> Add product
             </Link>
+            {/* Phase 1: Online Orders is hidden; "Manage orders" (href="/orders") replaced by New sale. */}
             <Link
-              href="/orders"
+              href="/pos"
               className="inline-flex h-10 items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-4 text-sm font-medium text-white backdrop-blur transition hover:bg-white/10"
             >
-              <ShoppingBag className="h-4 w-4" /> Manage orders
+              <ShoppingBag className="h-4 w-4" /> New sale
             </Link>
             <Link
               href="/reports"

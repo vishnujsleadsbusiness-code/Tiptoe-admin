@@ -3,7 +3,7 @@
  * (e.g. an order status change writes a timeline entry, restocks, logs activity).
  */
 import type { ActivityType, AppNotification, Order, OrderItem, OrderStatus, PaymentMethod, PaymentStatus, StockAdjustmentType } from "@/types";
-import { seedCategoryPhoto, seedProductPhotos } from "@/data/seed";
+import { seedCategoryPhoto, seedCostPrice, seedProductPhotos } from "@/data/seed";
 import { uid } from "@/utils/helpers";
 import { STORAGE_PREFIX } from "./createEntityStore";
 import {
@@ -248,7 +248,7 @@ export function completePosSale(input: PosSaleInput): { ok: true; order: Order }
   // 4) The order itself.
   const items: OrderItem[] = input.lines.map((l) => {
     const p = products.getById(l.productId)!;
-    return { productId: p.id, name: p.name, sku: p.sku, image: p.thumbnail, size: l.size, color: l.color, quantity: l.quantity, price: l.unitPrice };
+    return { productId: p.id, name: p.name, sku: p.sku, image: p.thumbnail, size: l.size, color: l.color, quantity: l.quantity, price: l.unitPrice, cost: p.costPrice };
   });
   const order: Order = {
     id: uid("ord_"),
@@ -368,6 +368,34 @@ export function upgradeLegacyPhotos() {
     return { ...o, items };
   });
   if (ordChanged) useOrderStore.setState({ items: nextOrders });
+}
+
+/**
+ * Fills in original (purchase) prices for data saved before profit tracking existed:
+ * products get a cost price, and past order lines get the cost of their product.
+ */
+export function upgradeCostPrices() {
+  const products = useProductStore.getState().items;
+  if (products.some((p) => typeof p.costPrice !== "number")) {
+    useProductStore.setState({
+      items: products.map((p) => {
+        if (typeof p.costPrice === "number") return p;
+        const m = /^prd_(\d+)$/.exec(p.id);
+        return { ...p, costPrice: seedCostPrice(p.price, m ? Number(m[1]) - 1 : p.name.length) };
+      }),
+    });
+  }
+  const cost = new Map(useProductStore.getState().items.map((p) => [p.id, p.costPrice]));
+  const orders = useOrderStore.getState().items;
+  if (orders.some((o) => o.items.some((it) => typeof it.cost !== "number"))) {
+    useOrderStore.setState({
+      items: orders.map((o) =>
+        o.items.some((it) => typeof it.cost !== "number")
+          ? { ...o, items: o.items.map((it) => (typeof it.cost === "number" ? it : { ...it, cost: cost.get(it.productId) ?? Math.round(it.price * 0.55) })) }
+          : o,
+      ),
+    });
+  }
 }
 
 export function resetDemoData() {

@@ -122,7 +122,7 @@ export function CustomerProfile() {
           </div>
         ),
       },
-      { key: "payment", header: "Payment", cell: (o) => <span className="text-xs text-muted">{o.paymentMethod}</span> },
+      { key: "payment", header: "Payment", hideBelow: "2xl", cell: (o) => <span className="text-xs text-muted">{o.paymentMethod}</span> },
       { key: "total", header: "Total", align: "right", sortValue: (o) => o.total, cell: (o) => <span className="font-semibold tabular-nums">{fmt(o.total)}</span> },
       { key: "status", header: "Status", sortValue: (o) => o.status, cell: (o) => <StatusBadge status={o.status} /> },
     ],
@@ -211,6 +211,7 @@ export function CustomerProfile() {
               searchPlaceholder="Search orders…"
               filters={orderFilters}
               initialSort={{ key: "date", dir: "desc" }}
+              minTableWidth={560}
               pageSize={5}
               onRowClick={(o) => router.push(`/orders/${o.id}`)}
               empty={{ title: "No orders yet", description: "This customer hasn't placed an order.", icon: <ShoppingBag /> }}

@@ -205,3 +205,132 @@ export function paymentBreakdown(orders: Order[]) {
   }
   return [...map.values()].sort((a, b) => b.revenue - a.revenue);
 }
+
+/* ---------------- Profit ---------------- */
+
+/**
+ * One sold product line with its share of the order money.
+ * Profit = what the line sold for after order discounts, before GST and shipping,
+ * minus the original (purchase) price of the pairs sold.
+ */
+export interface SaleLine {
+  orderId: string;
+  createdAt: string;
+  channel: "online" | "pos";
+  productId: string;
+  name: string;
+  units: number;
+  /** Paid by the customer for this line, incl. GST, after discounts (shipping excluded). */
+  sales: number;
+  /** Sales before GST. */
+  net: number;
+  /** Original price × pairs. */
+  cost: number;
+  profit: number;
+}
+
+export function saleLines(orders: Order[]): SaleLine[] {
+  const out: SaleLine[] = [];
+  for (const o of orders) {
+    if (!isRevenueOrder(o)) continue;
+    const gross = o.items.reduce((a, it) => a + it.price * it.quantity, 0);
+    if (gross <= 0) continue;
+    const paid = Math.max(0, o.total - o.shipping);
+    const net = Math.max(0, paid - o.tax);
+    for (const it of o.items) {
+      const share = (it.price * it.quantity) / gross;
+      const lineNet = net * share;
+      const cost = (it.cost ?? 0) * it.quantity;
+      out.push({
+        orderId: o.id,
+        createdAt: o.createdAt,
+        channel: o.channel ?? "online",
+        productId: it.productId,
+        name: it.name,
+        units: it.quantity,
+        sales: paid * share,
+        net: lineNet,
+        cost,
+        profit: lineNet - cost,
+      });
+    }
+  }
+  return out;
+}
+
+export interface ProfitSummary {
+  sales: number;
+  net: number;
+  cost: number;
+  profit: number;
+  /** Profit as % of sales before GST. */
+  margin: number;
+  units: number;
+  orders: number;
+}
+
+export function summarizeProfit(lines: SaleLine[]): ProfitSummary {
+  const s = { sales: 0, net: 0, cost: 0, profit: 0, units: 0 };
+  const orders = new Set<string>();
+  for (const l of lines) {
+    s.sales += l.sales;
+    s.net += l.net;
+    s.cost += l.cost;
+    s.profit += l.profit;
+    s.units += l.units;
+    orders.add(l.orderId);
+  }
+  return { ...s, margin: s.net ? (s.profit / s.net) * 100 : 0, orders: orders.size };
+}
+
+export interface ProductProfitRow extends ProfitSummary {
+  id: string;
+  name: string;
+  product?: Product;
+}
+
+/** Sales and profit per product, most profitable first. */
+export function productProfit(lines: SaleLine[], products: Product[]): ProductProfitRow[] {
+  const groups = new Map<string, SaleLine[]>();
+  for (const l of lines) {
+    const g = groups.get(l.productId);
+    if (g) g.push(l);
+    else groups.set(l.productId, [l]);
+  }
+  const byId = new Map(products.map((p) => [p.id, p]));
+  return [...groups.entries()]
+    .map(([id, ls]) => ({ id, name: byId.get(id)?.name ?? ls[0].name, product: byId.get(id), ...summarizeProfit(ls) }))
+    .sort((a, b) => b.profit - a.profit);
+}
+
+export interface ProfitPoint {
+  key: string;
+  label: string;
+  start: number;
+  sales: number;
+  net: number;
+  cost: number;
+  profit: number;
+}
+
+/** Sales and profit bucketed over time (empty buckets included). */
+export function profitSeries(lines: SaleLine[], from: Date, to: Date, g: Granularity = pickGranularity(from, to)): ProfitPoint[] {
+  const points: ProfitPoint[] = [];
+  const index = new Map<number, ProfitPoint>();
+  for (let d = bucketStart(from.getTime(), g); d.getTime() <= to.getTime(); d = nextBucket(d, g)) {
+    const p: ProfitPoint = { key: d.toISOString(), label: bucketLabel(d, g), start: d.getTime(), sales: 0, net: 0, cost: 0, profit: 0 };
+    points.push(p);
+    index.set(d.getTime(), p);
+  }
+  for (const l of lines) {
+    const t = new Date(l.createdAt).getTime();
+    if (t < from.getTime() || t > to.getTime()) continue;
+    const p = index.get(bucketStart(t, g).getTime());
+    if (!p) continue;
+    p.sales += l.sales;
+    p.net += l.net;
+    p.cost += l.cost;
+    p.profit += l.profit;
+  }
+  return points.map((p) => ({ ...p, sales: Math.round(p.sales), net: Math.round(p.net), cost: Math.round(p.cost), profit: Math.round(p.profit) }));
+}

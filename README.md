@@ -40,6 +40,10 @@ Framer Motion · Zustand (with `persist`) · Lucide React · Recharts · React H
 
 ## Features
 
+> **Phase 1 menu.** Inventory, Barcodes, Online Orders, Marketing (Coupons, Banners, Reviews), Website Content and Settings are hidden from the sidebar (and Settings from the profile menu). Their code and pages are kept: to bring one back, uncomment its line in `src/lib/navigation.ts`.
+>
+> **Profit.** Every product has an **original price** (what the shop paid per pair) next to its sale price; each sale stores that cost on the order line. Profit = selling price after discounts, before GST and shipping, minus the original price. It shows on the product list and page, the dashboard (Total Sales, Total Profit and a "Sales & profit" panel filtered by period, product and channel) and in **Reports → Profit** (filters by category, product and channel; chart; per-product table; CSV).
+
 | Module | Highlights |
 | --- | --- |
 | **Auth** | Login with validation, password visibility, remember me, forgot password → reset code → reset password (demo), logout, protected routes |

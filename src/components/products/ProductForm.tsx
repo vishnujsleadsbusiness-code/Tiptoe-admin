@@ -65,7 +65,8 @@ const baseSchema = z
     brandId: z.string().min(1, "Select a brand"),
     categoryId: z.string().min(1, "Select a category"),
     description: z.string().trim().min(30, "Description should be at least 30 characters").max(2000, "Description is too long"),
-    price: z.number({ error: "Enter the regular price" }).positive("Price must be greater than 0").max(1_000_000, "Price looks too high"),
+    costPrice: z.number({ error: "Enter the original price" }).positive("Original price must be greater than 0").max(1_000_000, "Price looks too high"),
+    price: z.number({ error: "Enter the sale price" }).positive("Price must be greater than 0").max(1_000_000, "Price looks too high"),
     discountPrice: z.number({ error: "Enter a valid amount" }).positive("Discount price must be greater than 0").optional(),
     taxPercent: z.number({ error: "Enter tax percentage" }).min(0, "Tax can't be negative").max(28, "Max GST slab is 28%"),
     lowStockThreshold: z.number({ error: "Enter a threshold" }).int("Whole numbers only").min(0, "Can't be negative").max(1000),
@@ -79,7 +80,7 @@ const baseSchema = z
     bestSeller: z.boolean(),
   })
   .refine((v) => v.discountPrice === undefined || v.discountPrice < v.price, {
-    message: "Discount price must be lower than the regular price",
+    message: "Discount price must be lower than the sale price",
     path: ["discountPrice"],
   });
 
@@ -152,6 +153,7 @@ export function ProductForm({ product }: { product?: Product }) {
           brandId: product.brandId,
           categoryId: product.categoryId,
           description: product.description,
+          costPrice: product.costPrice,
           price: product.price,
           discountPrice: product.discountPrice ?? undefined,
           taxPercent: product.taxPercent,
@@ -172,6 +174,7 @@ export function ProductForm({ product }: { product?: Product }) {
           brandId: "",
           categoryId: "",
           description: "",
+          costPrice: undefined as unknown as number,
           price: undefined as unknown as number,
           discountPrice: undefined,
           taxPercent: 18,
@@ -187,9 +190,9 @@ export function ProductForm({ product }: { product?: Product }) {
         },
   });
 
-  const [price, discountPrice, taxPercent, gender, nameValue, skuValue, status, active, featured, newArrival, bestSeller] = useWatch({
+  const [price, discountPrice, taxPercent, gender, nameValue, skuValue, status, active, featured, newArrival, bestSeller, costPrice] = useWatch({
     control,
-    name: ["price", "discountPrice", "taxPercent", "gender", "name", "sku", "status", "active", "featured", "newArrival", "bestSeller"],
+    name: ["price", "discountPrice", "taxPercent", "gender", "name", "sku", "status", "active", "featured", "newArrival", "bestSeller", "costPrice"],
   });
 
   /* ----- derived ----- */
@@ -198,6 +201,9 @@ export function ProductForm({ product }: { product?: Product }) {
   const colorTotal = colors.reduce((a, c) => a + (colorStock[c] ?? 0), 0);
   const selling = Number.isFinite(discountPrice) && discountPrice ? discountPrice : Number.isFinite(price) ? price : 0;
   const taxAmount = (selling * (Number.isFinite(taxPercent) ? taxPercent : 0)) / 100;
+  const cost = Number.isFinite(costPrice) && costPrice > 0 ? costPrice : 0;
+  const profit = selling - cost;
+  const margin = selling > 0 && cost > 0 ? (profit / selling) * 100 : 0;
   const savings = Number.isFinite(price) && price > 0 && discountPrice && discountPrice < price ? ((price - discountPrice) / price) * 100 : 0;
 
   const extraErrors = {
@@ -254,6 +260,7 @@ export function ProductForm({ product }: { product?: Product }) {
       brandId: v.brandId,
       categoryId: v.categoryId,
       description: v.description.trim(),
+      costPrice: v.costPrice,
       price: v.price,
       discountPrice: v.discountPrice ?? null,
       taxPercent: v.taxPercent,
@@ -392,10 +399,13 @@ export function ProductForm({ product }: { product?: Product }) {
 
           {/* Pricing */}
           <Card>
-            <CardHeader icon={<IndianRupee />} title="Pricing" description="All prices in INR (₹)." />
+            <CardHeader icon={<IndianRupee />} title="Pricing" description="All prices in INR (₹), before GST. The original price is private: it is only used for profit." />
             <CardBody>
-              <div className="grid gap-5 sm:grid-cols-3">
-                <Field label="Regular price" htmlFor="price" error={errors.price?.message} required>
+              <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+                <Field label="Original price" htmlFor="costPrice" error={errors.costPrice?.message} hint="What you paid per pair" required>
+                  <Input id="costPrice" type="number" min={0} step="1" prefix="₹" placeholder="0" error={!!errors.costPrice} {...register("costPrice", { valueAsNumber: true })} />
+                </Field>
+                <Field label="Sale price" htmlFor="price" error={errors.price?.message} hint="MRP shown to customers" required>
                   <Input id="price" type="number" min={0} step="1" prefix="₹" placeholder="0" error={!!errors.price} {...register("price", { valueAsNumber: true })} />
                 </Field>
                 <Field label="Discount price" htmlFor="discountPrice" error={errors.discountPrice?.message} hint="Leave empty for no discount">
@@ -420,8 +430,9 @@ export function ProductForm({ product }: { product?: Product }) {
                   </Select>
                 </Field>
               </div>
-              <div className="mt-5 grid gap-3 rounded-xl border border-line bg-bg/40 p-4 sm:grid-cols-4">
+              <div className="mt-5 grid grid-cols-2 gap-3 rounded-xl border border-line bg-bg/40 p-4 sm:grid-cols-3 xl:grid-cols-5">
                 <PriceStat label="Selling price" value={fmt(selling)} />
+                <PriceStat label="Profit per pair" value={cost ? `${fmt(profit)} · ${margin.toFixed(0)}%` : "—"} tone={cost ? (profit < 0 ? "danger" : "success") : undefined} />
                 <PriceStat label={`Tax (${Number.isFinite(taxPercent) ? taxPercent : 0}%)`} value={fmt(taxAmount, { decimals: 2 })} />
                 <PriceStat label="Final price incl. tax" value={fmt(selling + taxAmount, { decimals: 2 })} accent />
                 <PriceStat label="Customer saves" value={savings ? `${savings.toFixed(0)}%` : "—"} />
@@ -697,11 +708,11 @@ export function ProductForm({ product }: { product?: Product }) {
   );
 }
 
-function PriceStat({ label, value, accent }: { label: string; value: string; accent?: boolean }) {
+function PriceStat({ label, value, accent, tone }: { label: string; value: string; accent?: boolean; tone?: "success" | "danger" }) {
   return (
     <div>
       <p className="text-[11px] uppercase tracking-wider text-subtle">{label}</p>
-      <p className={cn("mt-1 text-base font-semibold tabular-nums", accent ? "text-accent" : "text-fg")}>{value}</p>
+      <p className={cn("mt-1 text-base font-semibold tabular-nums", accent ? "text-accent" : tone === "success" ? "text-success" : tone === "danger" ? "text-danger" : "text-fg")}>{value}</p>
     </div>
   );
 }

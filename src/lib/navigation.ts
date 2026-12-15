@@ -1,20 +1,20 @@
 import {
   Award,
-  Barcode,
-  Boxes,
+  // Barcode, // phase 1: menu item hidden
+  // Boxes, // phase 1: menu item hidden
   ChartColumn,
-  FileText,
-  GalleryHorizontalEnd,
+  // FileText, // phase 1: menu item hidden
+  // GalleryHorizontalEnd, // phase 1: menu item hidden
   LayoutDashboard,
   type LucideIcon,
-  MessageSquareText,
+  // MessageSquareText, // phase 1: menu item hidden
   Package,
   ReceiptText,
   ScanBarcode,
-  Settings,
-  ShoppingBag,
+  // Settings, // phase 1: menu item hidden
+  // ShoppingBag, // phase 1: menu item hidden
   Tags,
-  TicketPercent,
+  // TicketPercent, // phase 1: menu item hidden
   Users,
 } from "lucide-react";
 
@@ -25,23 +25,27 @@ export interface NavItem {
   group: "Overview" | "Catalog" | "Sales" | "Marketing" | "Insights" | "System";
 }
 
+/*
+ * Phase 1: modules not needed yet are commented out of the menu (their pages and code are kept).
+ * To bring one back, uncomment its line here.
+ */
 export const NAV_ITEMS: NavItem[] = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard, group: "Overview" },
   { label: "Products", href: "/products", icon: Package, group: "Catalog" },
   { label: "Categories", href: "/categories", icon: Tags, group: "Catalog" },
   { label: "Brands", href: "/brands", icon: Award, group: "Catalog" },
-  { label: "Inventory", href: "/inventory", icon: Boxes, group: "Catalog" },
-  { label: "Barcodes", href: "/barcodes", icon: Barcode, group: "Catalog" },
+  // { label: "Inventory", href: "/inventory", icon: Boxes, group: "Catalog" },
+  // { label: "Barcodes", href: "/barcodes", icon: Barcode, group: "Catalog" },
   { label: "POS / New Sale", href: "/pos", icon: ScanBarcode, group: "Sales" },
-  { label: "Online Orders", href: "/orders", icon: ShoppingBag, group: "Sales" },
+  // { label: "Online Orders", href: "/orders", icon: ShoppingBag, group: "Sales" },
   { label: "POS Orders", href: "/pos-orders", icon: ReceiptText, group: "Sales" },
   { label: "Customers", href: "/customers", icon: Users, group: "Sales" },
-  { label: "Coupons", href: "/coupons", icon: TicketPercent, group: "Marketing" },
-  { label: "Banners", href: "/banners", icon: GalleryHorizontalEnd, group: "Marketing" },
-  { label: "Reviews", href: "/reviews", icon: MessageSquareText, group: "Marketing" },
+  // { label: "Coupons", href: "/coupons", icon: TicketPercent, group: "Marketing" },
+  // { label: "Banners", href: "/banners", icon: GalleryHorizontalEnd, group: "Marketing" },
+  // { label: "Reviews", href: "/reviews", icon: MessageSquareText, group: "Marketing" },
   { label: "Reports", href: "/reports", icon: ChartColumn, group: "Insights" },
-  { label: "Website Content", href: "/content", icon: FileText, group: "Insights" },
-  { label: "Settings", href: "/settings", icon: Settings, group: "System" },
+  // { label: "Website Content", href: "/content", icon: FileText, group: "Insights" },
+  // { label: "Settings", href: "/settings", icon: Settings, group: "System" },
 ];
 
 export const NAV_GROUPS = ["Overview", "Catalog", "Sales", "Marketing", "Insights", "System"] as const;

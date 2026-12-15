@@ -38,9 +38,10 @@ import { logActivity } from "@/store/actions";
 import { useBrandStore, useCategoryStore, useProductStore } from "@/store/entities";
 import { toast } from "@/store/ui";
 import type { Product } from "@/types";
+import { cn } from "@/utils/cn";
 import { formatDate, formatNumber } from "@/utils/format";
 import { downloadCSV } from "@/utils/helpers";
-import { STOCK_LABEL, stockLevel, useProductActions } from "./productUtils";
+import { STOCK_LABEL, stockLevel, unitMargin, unitProfit, useProductActions } from "./productUtils";
 
 type PendingDelete = { kind: "one"; product: Product } | { kind: "many"; ids: string[]; clear: () => void } | null;
 
@@ -77,11 +78,12 @@ export function ProductList() {
         header: "Product",
         sortValue: (p) => p.name,
         cell: (p) => (
-          <Link href={`/products/${p.id}`} className="group flex min-w-56 items-center gap-3" onClick={(e) => e.stopPropagation()}>
+          <Link href={`/products/${p.id}`} className="group flex min-w-48 items-center gap-3" onClick={(e) => e.stopPropagation()}>
             <Img src={p.thumbnail} alt={p.name} className="h-11 w-11 shrink-0 rounded-xl border border-line" />
             <span className="min-w-0">
               <span className="block truncate font-medium text-fg transition-colors group-hover:text-accent">{p.name}</span>
               <span className="flex items-center gap-1.5 text-xs text-subtle">
+                <span className="font-mono 3xl:hidden">{p.sku} ·</span>
                 {p.gender} · {p.shoeType}
                 {p.featured && <span className="text-accent">· Featured</span>}
               </span>
@@ -89,32 +91,49 @@ export function ProductList() {
           </Link>
         ),
       },
-      { key: "sku", header: "SKU", sortValue: (p) => p.sku, cell: (p) => <span className="whitespace-nowrap font-mono text-xs text-muted">{p.sku}</span> },
-      { key: "brand", header: "Brand", sortValue: (p) => brandName[p.brandId] ?? "", cell: (p) => <span className="text-muted">{brandName[p.brandId] ?? "—"}</span> },
+      { key: "sku", header: "SKU", hideBelow: "3xl", sortValue: (p) => p.sku, cell: (p) => <span className="whitespace-nowrap font-mono text-xs text-muted">{p.sku}</span> },
+      { key: "brand", header: "Brand", hideBelow: "2xl", sortValue: (p) => brandName[p.brandId] ?? "", cell: (p) => <span className="text-muted">{brandName[p.brandId] ?? "—"}</span> },
       {
         key: "category",
         header: "Category",
+        hideBelow: "3xl",
         sortValue: (p) => categoryName[p.categoryId] ?? "",
         cell: (p) => <span className="text-muted">{categoryName[p.categoryId] ?? "—"}</span>,
       },
       {
-        key: "price",
-        header: "Price",
+        key: "cost",
+        header: "Original price",
         align: "right",
-        sortValue: (p) => p.price,
-        cell: (p) => <span className={p.discountPrice ? "text-subtle line-through" : "font-medium tabular-nums"}>{fmt(p.price)}</span>,
+        sortValue: (p) => p.costPrice ?? 0,
+        cell: (p) => <span className="whitespace-nowrap tabular-nums text-muted">{p.costPrice ? fmt(p.costPrice) : "—"}</span>,
       },
       {
-        key: "discount",
-        header: "Discount",
+        key: "price",
+        header: "Sale price",
         align: "right",
-        sortValue: (p) => p.discountPrice ?? 0,
-        cell: (p) =>
-          p.discountPrice ? (
-            <span className="font-medium tabular-nums text-accent">{fmt(p.discountPrice)}</span>
-          ) : (
-            <span className="text-subtle">—</span>
-          ),
+        sortValue: (p) => p.discountPrice ?? p.price,
+        cell: (p) => (
+          <div className="whitespace-nowrap">
+            <p className="font-medium tabular-nums text-fg">{fmt(p.discountPrice ?? p.price)}</p>
+            {p.discountPrice ? <p className="text-[11px] tabular-nums text-subtle line-through">{fmt(p.price)}</p> : null}
+          </div>
+        ),
+      },
+      {
+        key: "profit",
+        header: "Profit / pair",
+        align: "right",
+        sortValue: (p) => unitProfit(p),
+        cell: (p) => {
+          if (!p.costPrice) return <span className="text-subtle">—</span>;
+          const profit = unitProfit(p);
+          return (
+            <div className="whitespace-nowrap">
+              <p className={cn("font-medium tabular-nums", profit < 0 ? "text-danger" : "text-success")}>{fmt(profit)}</p>
+              <p className="text-[11px] tabular-nums text-subtle">{unitMargin(p).toFixed(0)}% margin</p>
+            </div>
+          );
+        },
       },
       {
         key: "stock",
@@ -150,6 +169,7 @@ export function ProductList() {
       {
         key: "created",
         header: "Created",
+        hideBelow: "3xl",
         sortValue: (p) => +new Date(p.createdAt),
         cell: (p) => <span className="whitespace-nowrap text-xs text-muted">{formatDate(p.createdAt)}</span>,
       },
@@ -235,8 +255,11 @@ export function ProductList() {
         SKU: p.sku,
         Brand: brandName[p.brandId] ?? "",
         Category: categoryName[p.categoryId] ?? "",
-        Price: p.price,
+        "Original Price": p.costPrice ?? "",
+        "Sale Price (MRP)": p.price,
         "Discount Price": p.discountPrice ?? "",
+        "Profit per Pair": p.costPrice ? unitProfit(p) : "",
+        "Margin %": p.costPrice ? Number(unitMargin(p).toFixed(1)) : "",
         Stock: p.stock,
         Status: p.status,
         Active: p.active ? "Yes" : "No",
@@ -286,8 +309,8 @@ export function ProductList() {
           value={formatNumber(stats.low)}
           icon={stats.low ? <TriangleAlert /> : <PackageX />}
           tone="warning"
-          href="/inventory"
-          hint="View inventory"
+          href="/products?stock=low" /* phase 1: was "/inventory" (Inventory hidden) */
+          hint="Show low stock"
         />
       </div>
 

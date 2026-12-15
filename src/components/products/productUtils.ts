@@ -22,6 +22,15 @@ export const STOCK_LABEL: Record<StockLevel, string> = {
   out: "Out of stock",
 };
 
+/** Profit on one pair at today’s selling price, before GST. */
+export const unitProfit = (p: Pick<Product, "price" | "discountPrice" | "costPrice">) => (p.discountPrice ?? p.price) - (p.costPrice ?? 0);
+
+/** Profit as a share of the selling price, in %. */
+export function unitMargin(p: Pick<Product, "price" | "discountPrice" | "costPrice">) {
+  const selling = p.discountPrice ?? p.price;
+  return selling > 0 ? (unitProfit(p) / selling) * 100 : 0;
+}
+
 /** Builds a unique SKU by appending -C1, -C2… */
 export function uniqueSku(base: string, existing: Product[]) {
   const taken = new Set(existing.map((p) => p.sku.toUpperCase()));

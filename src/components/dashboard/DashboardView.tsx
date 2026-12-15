@@ -1,10 +1,11 @@
 "use client";
 
 import {
-  CircleCheckBig,
+  // CircleCheckBig, // phase 1: "Completed Orders" card hidden
   Clock3,
   IndianRupee,
   Package,
+  PiggyBank,
   PackageX,
   ShoppingBag,
   Users,
@@ -13,7 +14,7 @@ import { useMemo } from "react";
 import { Skeleton, StatCard } from "@/components/ui";
 import { useCurrency } from "@/hooks/useCurrency";
 import { useSimulatedLoading } from "@/hooks/useSimulatedLoading";
-import { isRevenueOrder, pctChange } from "@/lib/analytics";
+import { isRevenueOrder, pctChange, saleLines, summarizeProfit } from "@/lib/analytics";
 import {
   useActivityStore,
   useCategoryStore,
@@ -26,6 +27,7 @@ import type { Customer, Order, Product } from "@/types";
 import { formatNumber } from "@/utils/format";
 import { CategoryPerformanceChart, DailySalesChart, MonthlyRevenueChart, OrdersOverviewChart } from "./charts";
 import { BestSellers, LowStockAlerts, RecentActivity, RecentOrders, TopCategories } from "./panels";
+import { ProfitPanel } from "./ProfitPanel";
 import { WelcomeHero } from "./WelcomeHero";
 
 const DAY = 86_400_000;
@@ -48,7 +50,12 @@ function computeKpis(orders: Order[], products: Product[], customers: Customer[]
   startToday.setHours(0, 0, 0, 0);
   const today = orders.filter((o) => +new Date(o.createdAt) >= startToday.getTime());
   const valid30 = last30.filter(isRevenueOrder);
+  const profit = summarizeProfit(saleLines(orders));
+  const profitOf = (list: Order[]) => summarizeProfit(saleLines(list)).profit;
   return {
+    profit: profit.profit,
+    margin: profit.margin,
+    profitDelta: pctChange(profitOf(last30), profitOf(prev30)),
     todayRevenue: rev(today),
     todayOrders: today.length,
     aov30: valid30.length ? rev(valid30) / valid30.length : 0,
@@ -104,16 +111,20 @@ export function DashboardView() {
       ) : (
         <div className="space-y-5">
           <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-            <StatCard index={0} highlight label="Total Revenue" value={fmt(kpi.revenue)} icon={<IndianRupee />} delta={kpi.revenueDelta} hint="last 30 days vs prior" href="/reports?tab=revenue" />
-            <StatCard index={1} label="Total Orders" value={formatNumber(kpi.orders)} icon={<ShoppingBag />} tone="info" delta={kpi.ordersDelta} hint="last 30 days vs prior" href="/orders" />
-            <StatCard index={2} label="Total Products" value={formatNumber(kpi.products)} icon={<Package />} tone="violet" hint={`${kpi.activeProducts} live on storefront`} href="/products" />
-            <StatCard index={3} label="Total Customers" value={formatNumber(kpi.customers)} icon={<Users />} tone="success" delta={kpi.customersDelta} hint="new signups vs prior" href="/customers" />
+            <StatCard index={0} highlight label="Total Sales" value={fmt(kpi.revenue)} icon={<IndianRupee />} delta={kpi.revenueDelta} hint="last 30 days vs prior" href="/reports?tab=sales" />
+            <StatCard index={1} label="Total Profit" value={fmt(kpi.profit)} icon={<PiggyBank />} tone="success" delta={kpi.profitDelta} hint={`${kpi.margin.toFixed(1)}% margin · 30 days vs prior`} href="/reports?tab=profit" />
+            <StatCard index={2} label="Total Orders" value={formatNumber(kpi.orders)} icon={<ShoppingBag />} tone="info" delta={kpi.ordersDelta} hint="last 30 days vs prior" href="/reports?tab=orders" />
+            <StatCard index={3} label="Total Products" value={formatNumber(kpi.products)} icon={<Package />} tone="violet" hint={`${kpi.activeProducts} live on storefront`} href="/products" />
           </div>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 [&>*:last-child]:col-span-2 sm:[&>*:last-child]:col-span-1">
-            <StatCard index={4} label="Pending Orders" value={formatNumber(kpi.pending)} icon={<Clock3 />} tone="warning" hint="Awaiting confirmation" href="/orders?status=Pending" />
-            <StatCard index={5} label="Completed Orders" value={formatNumber(kpi.completed)} icon={<CircleCheckBig />} tone="success" hint={`${kpi.orders ? ((kpi.completed / kpi.orders) * 100).toFixed(0) : 0}% fulfilment rate`} href="/orders?status=Delivered" />
-            <StatCard index={6} label="Low Stock Products" value={formatNumber(kpi.lowStock)} icon={<PackageX />} tone="danger" hint={`${kpi.outOfStock} out of stock`} href="/inventory" />
+            <StatCard index={4} label="Total Customers" value={formatNumber(kpi.customers)} icon={<Users />} tone="success" delta={kpi.customersDelta} hint="new signups vs prior" href="/customers" />
+            {/* Phase 1: Online Orders and Inventory are hidden, so these cards no longer link there. */}
+            <StatCard index={5} label="Pending Orders" value={formatNumber(kpi.pending)} icon={<Clock3 />} tone="warning" hint="Awaiting confirmation" /* href="/orders?status=Pending" */ />
+            {/* <StatCard index={5} label="Completed Orders" value={formatNumber(kpi.completed)} icon={<CircleCheckBig />} tone="success" hint={`${kpi.orders ? ((kpi.completed / kpi.orders) * 100).toFixed(0) : 0}% fulfilment rate`} href="/orders?status=Delivered" /> */}
+            <StatCard index={6} label="Low Stock Products" value={formatNumber(kpi.lowStock)} icon={<PackageX />} tone="danger" hint={`${kpi.outOfStock} out of stock`} href="/products" /* href="/inventory" */ />
           </div>
+
+          <ProfitPanel orders={orders} products={products} />
 
           <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
             <div className="xl:col-span-2">

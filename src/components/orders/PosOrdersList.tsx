@@ -225,7 +225,7 @@ export function PosOrdersList() {
     <div>
       <PageHeader
         title="POS Orders"
-        description="In-store sales billed at the counter. Online orders are under Online Orders."
+        description="In-store sales billed at the counter."
         actions={
           <>
             <Button variant="secondary" icon={<Download className="h-4 w-4" />} onClick={() => exportRows(tabData.filter(dateFilter), `tiptoe-pos-orders-${new Date().toISOString().slice(0, 10)}`)}>

@@ -99,11 +99,12 @@ export function CustomersList() {
           </div>
         ),
       },
-      { key: "phone", header: "Phone", cell: (c) => <span className="whitespace-nowrap text-xs text-muted">{c.phone}</span> },
-      { key: "city", header: "City", sortValue: (c) => c.address.city, cell: (c) => <span className="text-muted">{c.address.city}</span> },
+      { key: "phone", header: "Phone", hideBelow: "xl", cell: (c) => <span className="whitespace-nowrap text-xs text-muted">{c.phone}</span> },
+      { key: "city", header: "City", hideBelow: "2xl", sortValue: (c) => c.address.city, cell: (c) => <span className="text-muted">{c.address.city}</span> },
       {
         key: "registered",
         header: "Registered",
+        hideBelow: "3xl",
         sortValue: (c) => new Date(c.createdAt).getTime(),
         cell: (c) => <span className="whitespace-nowrap text-muted">{formatDate(c.createdAt)}</span>,
       },
@@ -124,6 +125,7 @@ export function CustomersList() {
       {
         key: "last",
         header: "Last Order",
+        hideBelow: "2xl",
         sortValue: (c) => stats.get(c.id).lastOrder ?? "",
         cell: (c) => {
           const last = stats.get(c.id).lastOrder;
