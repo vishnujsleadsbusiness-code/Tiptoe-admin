@@ -126,9 +126,11 @@ export function ProductDetail() {
           <h1 className="truncate text-2xl font-semibold tracking-tight text-fg sm:text-[28px]">{product.name}</h1>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <span className="font-mono text-xs text-muted">{product.sku}</span>
+            {/* Phase 1: drafts removed.
             <Badge tone={product.status === "published" ? "success" : "neutral"} dot>
               {product.status === "published" ? "Published" : "Draft"}
             </Badge>
+            */}
             <Badge tone={product.active ? "accent" : "danger"}>{product.active ? "Active" : "Inactive"}</Badge>
             <StatusBadge status={STOCK_LABEL[lvl]} />
           </div>

@@ -374,6 +374,14 @@ export function upgradeLegacyPhotos() {
  * Fills in original (purchase) prices for data saved before profit tracking existed:
  * products get a cost price, and past order lines get the cost of their product.
  */
+/** Phase 1: drafts are removed, so any product saved as a draft becomes published. */
+export function upgradeRemoveDrafts() {
+  const products = useProductStore.getState().items;
+  if (products.some((p) => p.status === "draft")) {
+    useProductStore.setState({ items: products.map((p) => (p.status === "draft" ? { ...p, status: "published" } : p)) });
+  }
+}
+
 export function upgradeCostPrices() {
   const products = useProductStore.getState().items;
   if (products.some((p) => typeof p.costPrice !== "number")) {

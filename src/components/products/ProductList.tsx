@@ -14,7 +14,7 @@ import {
   PowerOff,
   Trash2,
   TriangleAlert,
-  FilePen,
+  // FilePen, // phase 1: Drafts card hidden
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -64,8 +64,10 @@ export function ProductList() {
   const stats = useMemo(
     () => ({
       total: products.length,
-      published: products.filter((p) => p.status === "published").length,
-      drafts: products.filter((p) => p.status === "draft").length,
+      // phase 1: drafts removed, so the cards count active products instead of published / drafts.
+      // published: products.filter((p) => p.status === "published").length,
+      // drafts: products.filter((p) => p.status === "draft").length,
+      active: products.filter((p) => p.active).length,
       low: products.filter((p) => stockLevel(p) !== "in").length,
     }),
     [products],
@@ -156,13 +158,18 @@ export function ProductList() {
       {
         key: "status",
         header: "Status",
-        sortValue: (p) => `${p.status}-${p.active}`,
+        sortValue: (p) => String(p.active), // phase 1: was `${p.status}-${p.active}`
         cell: (p) => (
           <div className="flex flex-col items-start gap-1">
+            {/* Phase 1: drafts removed.
             <Badge tone={p.status === "published" ? "success" : "neutral"} dot>
               {p.status === "published" ? "Published" : "Draft"}
             </Badge>
             {!p.active && <Badge tone="danger">Inactive</Badge>}
+            */}
+            <Badge tone={p.active ? "success" : "danger"} dot>
+              {p.active ? "Active" : "Inactive"}
+            </Badge>
           </div>
         ),
       },
@@ -223,8 +230,8 @@ export function ProductList() {
         key: "status",
         label: "Statuses",
         options: [
-          { label: "Published", value: "published" },
-          { label: "Draft", value: "draft" },
+          // { label: "Published", value: "published" }, // phase 1: drafts removed
+          // { label: "Draft", value: "draft" },
           { label: "Active", value: "active" },
           { label: "Inactive", value: "inactive" },
         ],
@@ -299,12 +306,14 @@ export function ProductList() {
         }
       />
 
-      <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+      {/* Phase 1: was 4 cards (xl:grid-cols-4) including Published and Drafts. */}
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 [&>*:last-child]:col-span-2 sm:[&>*:last-child]:col-span-1">
         <StatCard index={0} label="Total products" value={formatNumber(stats.total)} icon={<Package />} highlight />
-        <StatCard index={1} label="Published" value={formatNumber(stats.published)} icon={<PackageCheck />} tone="success" />
-        <StatCard index={2} label="Drafts" value={formatNumber(stats.drafts)} icon={<FilePen />} tone="info" />
+        {/* <StatCard index={1} label="Published" value={formatNumber(stats.published)} icon={<PackageCheck />} tone="success" /> */}
+        {/* <StatCard index={2} label="Drafts" value={formatNumber(stats.drafts)} icon={<FilePen />} tone="info" /> */}
+        <StatCard index={1} label="Active" value={formatNumber(stats.active)} icon={<PackageCheck />} tone="success" hint={`${formatNumber(stats.total - stats.active)} inactive`} />
         <StatCard
-          index={3}
+          index={2}
           label="Low / out of stock"
           value={formatNumber(stats.low)}
           icon={stats.low ? <TriangleAlert /> : <PackageX />}

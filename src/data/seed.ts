@@ -250,7 +250,7 @@ export function seedProducts(): Product[] {
       material: d.material,
       gender: d.gender,
       shoeType: d.type,
-      status: i === 30 ? "draft" : "published",
+      status: "published", // phase 1: drafts removed (was i === 30 ? "draft" : "published")
       active: i !== 27,
       featured: i % 5 === 0,
       newArrival: i % 4 === 1,

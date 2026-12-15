@@ -2,7 +2,7 @@
 
 import { ArrowRight, TrendingUp } from "lucide-react";
 import { useMemo, useState } from "react";
-import { CHANNEL_OPTIONS } from "@/components/reports/ProfitReport";
+import { CHANNEL_OPTIONS, DEFAULT_CHANNEL } from "@/components/reports/ProfitReport";
 import { ButtonLink, Card, CardHeader, Img, Select } from "@/components/ui";
 import { useCurrency } from "@/hooks/useCurrency";
 import { productProfit, saleLines, summarizeProfit } from "@/lib/analytics";
@@ -37,7 +37,7 @@ export function ProfitPanel({ orders, products }: { orders: Order[]; products: P
   const fmt = useCurrency();
   const [period, setPeriod] = useState<Period>("30d");
   const [productId, setProductId] = useState("");
-  const [channel, setChannel] = useState("");
+  const [channel, setChannel] = useState<string>(DEFAULT_CHANNEL); // phase 1: was useState("") (all channels)
 
   const allLines = useMemo(() => saleLines(orders), [orders]);
   const lines = useMemo(() => {

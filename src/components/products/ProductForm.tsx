@@ -1,4 +1,5 @@
 "use client";
+/* eslint-disable @typescript-eslint/no-unused-vars -- phase 1: the 3D model and Product status sections are commented out; their state and handlers are kept so they can be restored by uncommenting. */
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
@@ -177,12 +178,12 @@ export function ProductForm({ product }: { product?: Product }) {
           costPrice: undefined as unknown as number,
           price: undefined as unknown as number,
           discountPrice: undefined,
-          taxPercent: 18,
+          taxPercent: 0, // GST defaults to 0%
           lowStockThreshold: 10,
           material: "",
           gender: "Men",
           shoeType: "",
-          status: "draft",
+          status: "published", // phase 1: no drafts, new products are live
           active: true,
           featured: false,
           newArrival: true,
@@ -292,7 +293,7 @@ export function ProductForm({ product }: { product?: Product }) {
       const id = uid("prd_");
       addProduct({ ...payload, id, sold: 0, rating: 0, createdAt: now, updatedAt: now });
       logActivity("product", `Product “${payload.name}” was created`);
-      toast.success("Product created", payload.status === "published" ? `${payload.name} is now live.` : `${payload.name} saved as draft.`);
+      toast.success("Product created", `${payload.name} is now live.`);
       router.push(`/products/${id}`);
     }
   };
@@ -364,8 +365,9 @@ export function ProductForm({ product }: { product?: Product }) {
               >
                 <Input id="slug" prefix="/" placeholder="pulse-runner-5" error={!!errors.slug} {...register("slug", { onChange: () => setSlugTouched(true) })} />
               </Field>
-              <Field label="SKU" htmlFor="sku" error={errors.sku?.message} hint="Must be unique" required>
-                <Input id="sku" className="font-mono uppercase" placeholder="SV-ABC-1234" error={!!errors.sku} {...register("sku")} />
+              {/* SKU is generated automatically and can't be edited. */}
+              <Field label="SKU" htmlFor="sku" error={errors.sku?.message} hint="Generated automatically" required>
+                <Input id="sku" readOnly tabIndex={-1} className="cursor-default font-mono uppercase text-muted" error={!!errors.sku} {...register("sku")} />
               </Field>
               <Field label="Brand" htmlFor="brandId" error={errors.brandId?.message} required>
                 <Select
@@ -442,7 +444,7 @@ export function ProductForm({ product }: { product?: Product }) {
 
           {/* Media */}
           <Card>
-            <CardHeader icon={<ImageIcon />} title="Product media" description="Images, thumbnail and an optional 3D model." />
+            <CardHeader icon={<ImageIcon />} title="Product media" description="Images and thumbnail." />
             <CardBody className="space-y-6">
               <Field
                 label="Product images"
@@ -453,6 +455,7 @@ export function ProductForm({ product }: { product?: Product }) {
                 <MultiImageUpload value={images} onChange={setImages} thumbnail={thumbnail} onThumbnailChange={setThumbnail} error={showExtra && !!extraErrors.images} />
               </Field>
 
+              {/* Phase 1: 3D model upload is hidden (code kept).
               <div className="border-t border-line pt-6">
                 <div className="mb-3 flex items-center justify-between gap-2">
                   <div>
@@ -542,6 +545,7 @@ export function ProductForm({ product }: { product?: Product }) {
                   <ModelPreview model={model} className="aspect-[4/3] lg:aspect-auto lg:min-h-64" />
                 </div>
               </div>
+              */}
             </CardBody>
           </Card>
 
@@ -615,11 +619,13 @@ export function ProductForm({ product }: { product?: Product }) {
           <Card className="overflow-hidden">
             <div className="relative aspect-[4/3] border-b border-line bg-bg">
               <Img src={thumbnail || images[0]} alt="Thumbnail preview" className="h-full w-full" />
+              {/* Phase 1: drafts removed, so no Published / Draft badge.
               <span className="absolute left-3 top-3">
                 <Badge tone={status === "published" ? "success" : "neutral"} dot>
                   {status === "published" ? "Published" : "Draft"}
                 </Badge>
               </span>
+              */}
             </div>
             <CardBody className="space-y-1">
               <p className="truncate text-sm font-semibold text-fg">{nameValue || "Untitled product"}</p>
@@ -632,6 +638,7 @@ export function ProductForm({ product }: { product?: Product }) {
             </CardBody>
           </Card>
 
+          {/* Phase 1: Product status (publish / draft and merchandising flags) is hidden (code kept).
           <Card>
             <CardHeader icon={<Tag />} title="Product status" description="Visibility and merchandising flags." />
             <CardBody className="space-y-4">
@@ -653,6 +660,7 @@ export function ProductForm({ product }: { product?: Product }) {
               </div>
             </CardBody>
           </Card>
+          */}
 
           <Card>
             <CardHeader icon={<SlidersHorizontal />} title="Attributes" description="Used for storefront filters." />

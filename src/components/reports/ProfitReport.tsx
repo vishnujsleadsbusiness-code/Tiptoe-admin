@@ -18,17 +18,20 @@ const PROFIT_COLOR = CHART.categorical[2];
 
 const plural = (n: number, word: string) => `${formatNumber(n)} ${word}${n === 1 ? "" : "s"}`;
 
+/** Phase 1: sales & profit default to in-store (POS) sales. */
+export const DEFAULT_CHANNEL = "pos";
+
 export const CHANNEL_OPTIONS = [
-  { value: "", label: "All channels" },
+  // { value: "", label: "All channels" }, // phase 1: In-store only
   { value: "pos", label: "In-store (POS)" },
-  { value: "online", label: "Online" },
+  // { value: "online", label: "Online" }, // phase 1: Online Orders is hidden
 ];
 
 export function ProfitReport({ orders, from, to, granularity, products, categories }: ReportContext) {
   const fmt = useCurrency();
   const [productId, setProductId] = useState("");
   const [categoryId, setCategoryId] = useState("");
-  const [channel, setChannel] = useState("");
+  const [channel, setChannel] = useState<string>(DEFAULT_CHANNEL); // phase 1: was useState("") (all channels)
 
   const categoryOf = useMemo(() => new Map(products.map((p) => [p.id, p.categoryId])), [products]);
   const categoryName = useMemo(() => new Map(categories.map((c) => [c.id, c.name])), [categories]);

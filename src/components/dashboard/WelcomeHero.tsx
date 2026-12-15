@@ -19,6 +19,7 @@ interface WelcomeHeroProps {
  * Branded welcome banner at the top of the dashboard.
  * It keeps its own dark, on-brand palette in both light and dark mode.
  */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- phase 1: the pending-orders text is commented out; the prop is kept for restoring it.
 export function WelcomeHero({ greeting, firstName, dateLabel, pending, lowStock, snapshot }: WelcomeHeroProps) {
   return (
     <motion.section
@@ -54,11 +55,12 @@ export function WelcomeHero({ greeting, firstName, dateLabel, pending, lowStock,
           </h1>
           <p className="mt-2 max-w-lg text-sm leading-relaxed text-white/65">
             You have{" "}
-            {/* Phase 1: Online Orders is hidden. <Link href="/orders?status=Pending"> */}
+            {/* Phase 1: pending orders are hidden from the dashboard.
             <span className="font-semibold text-white">
               {pending} pending {pending === 1 ? "order" : "orders"}
             </span>{" "}
             and{" "}
+            */}
             {/* Phase 1: Inventory is hidden, so this links to Products. <Link href="/inventory"> */}
             <Link href="/products" className="font-semibold text-white underline decoration-[var(--color-accent)] decoration-2 underline-offset-4">
               {lowStock} {lowStock === 1 ? "product" : "products"} running low

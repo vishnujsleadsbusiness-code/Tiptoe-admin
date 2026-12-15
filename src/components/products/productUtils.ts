@@ -49,7 +49,8 @@ export function duplicateProduct(p: Product, existing: Product[]): Product {
     name,
     slug: `${p.slug}-copy-${Math.random().toString(36).slice(2, 6)}`,
     sku: uniqueSku(p.sku, existing),
-    status: "draft",
+    status: "published", // phase 1: drafts removed (was "draft")
+    active: false, // the copy stays off the POS until it is edited and switched on
     sold: 0,
     featured: false,
     bestSeller: false,
@@ -69,8 +70,8 @@ export function useProductActions() {
     (p: Product, navigate = false) => {
       const copy = duplicateProduct(p, useProductStore.getState().items);
       add(copy);
-      logActivity("product", `Product “${p.name}” duplicated as draft`);
-      toast.success("Product duplicated", `“${copy.name}” saved as draft.`);
+      logActivity("product", `Product “${p.name}” duplicated`);
+      toast.success("Product duplicated", `“${copy.name}” is inactive until you turn it on.`);
       if (navigate) router.push(`/products/${copy.id}/edit`);
       return copy;
     },

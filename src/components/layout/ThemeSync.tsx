@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { persistSeedData, upgradeCostPrices, upgradeLegacyPhotos } from "@/store/actions";
+import { persistSeedData, upgradeCostPrices, upgradeLegacyPhotos, upgradeRemoveDrafts } from "@/store/actions";
 import { useSettingsStore } from "@/store/settings";
 
 /** Dark-mode surface presets (light mode uses its own palette from globals.css). */
@@ -21,6 +21,7 @@ export function ThemeSync() {
     persistSeedData();
     upgradeLegacyPhotos();
     upgradeCostPrices();
+    upgradeRemoveDrafts();
   }, []);
 
   useEffect(() => {

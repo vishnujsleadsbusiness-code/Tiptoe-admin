@@ -2,7 +2,7 @@
 
 import {
   // CircleCheckBig, // phase 1: "Completed Orders" card hidden
-  Clock3,
+  // Clock3, // phase 1: Pending Orders card is hidden
   IndianRupee,
   Package,
   PiggyBank,
@@ -16,7 +16,7 @@ import { useCurrency } from "@/hooks/useCurrency";
 import { useSimulatedLoading } from "@/hooks/useSimulatedLoading";
 import { isRevenueOrder, pctChange, saleLines, summarizeProfit } from "@/lib/analytics";
 import {
-  useActivityStore,
+  // useActivityStore, // phase 1: Recent Activity panel is hidden
   useCategoryStore,
   useCustomerStore,
   useOrderStore,
@@ -25,8 +25,8 @@ import {
 import { useSettingsStore } from "@/store/settings";
 import type { Customer, Order, Product } from "@/types";
 import { formatNumber } from "@/utils/format";
-import { CategoryPerformanceChart, DailySalesChart, MonthlyRevenueChart, OrdersOverviewChart } from "./charts";
-import { BestSellers, LowStockAlerts, RecentActivity, RecentOrders, TopCategories } from "./panels";
+import { CategoryPerformanceChart, DailySalesChart, MonthlyRevenueChart /* , OrdersOverviewChart */ } from "./charts"; // phase 1: Orders Overview is hidden
+import { BestSellers, LowStockAlerts, /* RecentActivity, */ RecentOrders, TopCategories } from "./panels"; // phase 1: Recent Activity is hidden
 import { ProfitPanel } from "./ProfitPanel";
 import { WelcomeHero } from "./WelcomeHero";
 
@@ -86,7 +86,7 @@ export function DashboardView() {
   const products = useProductStore((s) => s.items);
   const customers = useCustomerStore((s) => s.items);
   const categories = useCategoryStore((s) => s.items);
-  const activities = useActivityStore((s) => s.items);
+  // const activities = useActivityStore((s) => s.items); // phase 1: Recent Activity is hidden
   const name = useSettingsStore((s) => s.settings.profile.name);
 
   const kpi = useMemo(() => computeKpis(orders, products, customers), [orders, products, customers]);
@@ -116,34 +116,43 @@ export function DashboardView() {
             <StatCard index={2} label="Total Orders" value={formatNumber(kpi.orders)} icon={<ShoppingBag />} tone="info" delta={kpi.ordersDelta} hint="last 30 days vs prior" href="/reports?tab=orders" />
             <StatCard index={3} label="Total Products" value={formatNumber(kpi.products)} icon={<Package />} tone="violet" hint={`${kpi.activeProducts} live on storefront`} href="/products" />
           </div>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 [&>*:last-child]:col-span-2 sm:[&>*:last-child]:col-span-1">
+          {/* Phase 1: was grid-cols-2 sm:grid-cols-3 with a last-child span for three cards. */}
+          <div className="grid grid-cols-2 gap-3 sm:gap-4">
             <StatCard index={4} label="Total Customers" value={formatNumber(kpi.customers)} icon={<Users />} tone="success" delta={kpi.customersDelta} hint="new signups vs prior" href="/customers" />
             {/* Phase 1: Online Orders and Inventory are hidden, so these cards no longer link there. */}
-            <StatCard index={5} label="Pending Orders" value={formatNumber(kpi.pending)} icon={<Clock3 />} tone="warning" hint="Awaiting confirmation" /* href="/orders?status=Pending" */ />
+            {/* Phase 1: Pending Orders card is hidden.
+            <StatCard index={5} label="Pending Orders" value={formatNumber(kpi.pending)} icon={<Clock3 />} tone="warning" hint="Awaiting confirmation" href="/orders?status=Pending" />
+            */}
             {/* <StatCard index={5} label="Completed Orders" value={formatNumber(kpi.completed)} icon={<CircleCheckBig />} tone="success" hint={`${kpi.orders ? ((kpi.completed / kpi.orders) * 100).toFixed(0) : 0}% fulfilment rate`} href="/orders?status=Delivered" /> */}
             <StatCard index={6} label="Low Stock Products" value={formatNumber(kpi.lowStock)} icon={<PackageX />} tone="danger" hint={`${kpi.outOfStock} out of stock`} href="/products" /* href="/inventory" */ />
           </div>
 
           <ProfitPanel orders={orders} products={products} />
 
+          {/* Phase 1: Orders Overview is hidden, so the revenue chart takes the full width.
           <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
             <div className="xl:col-span-2">
               <MonthlyRevenueChart orders={orders} />
             </div>
             <OrdersOverviewChart orders={orders} />
           </div>
+          */}
+          <MonthlyRevenueChart orders={orders} />
 
           <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
             <DailySalesChart orders={orders} />
             <CategoryPerformanceChart orders={orders} products={products} categories={categories} />
           </div>
 
+          {/* Phase 1: Recent Activity is hidden, so Recent Orders takes the full width.
           <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
             <div className="xl:col-span-2">
               <RecentOrders orders={orders} />
             </div>
             <RecentActivity activities={activities} />
           </div>
+          */}
+          <RecentOrders orders={orders} />
 
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 xl:grid-cols-3">
             <BestSellers orders={orders} products={products} />
@@ -164,15 +173,12 @@ function DashboardSkeleton() {
           <Skeleton key={i} className="h-[124px] rounded-2xl" />
         ))}
       </div>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 [&>*:last-child]:col-span-2 sm:[&>*:last-child]:col-span-1">
-        {Array.from({ length: 3 }, (_, i) => (
+      <div className="grid grid-cols-2 gap-3 sm:gap-4">
+        {Array.from({ length: 2 }, (_, i) => (
           <Skeleton key={i} className="h-[124px] rounded-2xl" />
         ))}
       </div>
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
-        <Skeleton className="h-96 rounded-2xl xl:col-span-2" />
-        <Skeleton className="h-96 rounded-2xl" />
-      </div>
+      <Skeleton className="h-96 rounded-2xl" />
     </div>
   );
 }
