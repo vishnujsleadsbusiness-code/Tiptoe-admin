@@ -6,6 +6,7 @@ import {
   IndianRupee,
   Package,
   PiggyBank,
+  HandCoins,
   PackageX,
   ShoppingBag,
   Users,
@@ -15,6 +16,7 @@ import { Skeleton, StatCard } from "@/components/ui";
 import { useCurrency } from "@/hooks/useCurrency";
 import { useSimulatedLoading } from "@/hooks/useSimulatedLoading";
 import { isRevenueOrder, pctChange, saleLines, summarizeProfit } from "@/lib/analytics";
+import { customerBalances } from "@/lib/balances";
 import {
   // useActivityStore, // phase 1: Recent Activity panel is hidden
   useCategoryStore,
@@ -90,6 +92,8 @@ export function DashboardView() {
   const name = useSettingsStore((s) => s.settings.profile.name);
 
   const kpi = useMemo(() => computeKpis(orders, products, customers), [orders, products, customers]);
+  /** Pending amounts from part-paid POS sales. */
+  const balances = useMemo(() => customerBalances(orders), [orders]);
 
   return (
     <div>
@@ -116,14 +120,15 @@ export function DashboardView() {
             <StatCard index={2} label="Total Orders" value={formatNumber(kpi.orders)} icon={<ShoppingBag />} tone="info" delta={kpi.ordersDelta} hint="last 30 days vs prior" href="/reports?tab=orders" />
             <StatCard index={3} label="Total Products" value={formatNumber(kpi.products)} icon={<Package />} tone="violet" hint={`${kpi.activeProducts} live on storefront`} href="/products" />
           </div>
-          {/* Phase 1: was grid-cols-2 sm:grid-cols-3 with a last-child span for three cards. */}
-          <div className="grid grid-cols-2 gap-3 sm:gap-4">
+          {/* Row 2: Customers, Balance to collect, Low stock (Pending Orders hidden in phase 1). */}
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 [&>*:last-child]:col-span-2 sm:[&>*:last-child]:col-span-1">
             <StatCard index={4} label="Total Customers" value={formatNumber(kpi.customers)} icon={<Users />} tone="success" delta={kpi.customersDelta} hint="new signups vs prior" href="/customers" />
             {/* Phase 1: Online Orders and Inventory are hidden, so these cards no longer link there. */}
             {/* Phase 1: Pending Orders card is hidden.
             <StatCard index={5} label="Pending Orders" value={formatNumber(kpi.pending)} icon={<Clock3 />} tone="warning" hint="Awaiting confirmation" href="/orders?status=Pending" />
             */}
             {/* <StatCard index={5} label="Completed Orders" value={formatNumber(kpi.completed)} icon={<CircleCheckBig />} tone="success" hint={`${kpi.orders ? ((kpi.completed / kpi.orders) * 100).toFixed(0) : 0}% fulfilment rate`} href="/orders?status=Delivered" /> */}
+            <StatCard index={5} label="Balance to collect" value={fmt(balances.total)} icon={<HandCoins />} tone="warning" hint={`${balances.customers} ${balances.customers === 1 ? "customer" : "customers"} · View`} href="/customers?pending=1" />
             <StatCard index={6} label="Low Stock Products" value={formatNumber(kpi.lowStock)} icon={<PackageX />} tone="danger" hint={`${kpi.outOfStock} out of stock`} href="/products" /* href="/inventory" */ />
           </div>
 
@@ -173,8 +178,8 @@ function DashboardSkeleton() {
           <Skeleton key={i} className="h-[124px] rounded-2xl" />
         ))}
       </div>
-      <div className="grid grid-cols-2 gap-3 sm:gap-4">
-        {Array.from({ length: 2 }, (_, i) => (
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 [&>*:last-child]:col-span-2 sm:[&>*:last-child]:col-span-1">
+        {Array.from({ length: 3 }, (_, i) => (
           <Skeleton key={i} className="h-[124px] rounded-2xl" />
         ))}
       </div>

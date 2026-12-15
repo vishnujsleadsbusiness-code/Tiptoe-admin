@@ -174,6 +174,21 @@ export interface PosSaleMeta {
   change?: number;
   reference?: string;
   roundOff?: number;
+  /** Amount received so far: at the counter plus later collections. Missing means paid in full. */
+  paid?: number;
+  /** Amount the customer still owes on this sale. Missing or 0 means nothing is pending. */
+  balance?: number;
+  /** Later payments against the balance, oldest first. */
+  collections?: BalanceCollection[];
+}
+
+/** A payment collected after the sale, against a pending balance. */
+export interface BalanceCollection {
+  amount: number;
+  method: PaymentMethod;
+  reference?: string;
+  by: string;
+  at: string;
 }
 
 /* ---------- Customers ---------- */

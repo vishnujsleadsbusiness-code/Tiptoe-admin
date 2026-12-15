@@ -161,10 +161,11 @@ const MODES: { kind: CartDiscount["kind"]; label: string }[] = [
   { kind: "coupon", label: "Coupon" },
 ];
 
-export function DiscountControl({ totals, disabled }: { totals: PosTotals; disabled: boolean }) {
+/** `defaultOpen`: show the % / ₹ inputs straight away (the one-page POS) instead of behind a link. */
+export function DiscountControl({ totals, disabled, defaultOpen }: { totals: PosTotals; disabled: boolean; defaultOpen?: boolean }) {
   const discount = usePosStore((s) => s.discount);
   const setDiscount = usePosStore((s) => s.setDiscount);
-  const [open, setOpen] = useState(discount.kind !== "none");
+  const [open, setOpen] = useState(!!defaultOpen || discount.kind !== "none");
   const [draft, setDraft] = useState(() => (discount.kind === "coupon" ? discount.code : discount.kind === "none" ? "" : String(discount.value)));
   const [mode, setMode] = useState<CartDiscount["kind"]>(discount.kind === "none" ? "percent" : discount.kind);
 
@@ -185,7 +186,7 @@ export function DiscountControl({ totals, disabled }: { totals: PosTotals; disab
   }
 
   return (
-    <div className="space-y-2">
+    <fieldset disabled={disabled} className="space-y-2 disabled:opacity-50">
       <div className="flex items-center justify-between">
         <span className="text-xs font-semibold uppercase tracking-wider text-muted">Discount</span>
         <button
@@ -193,7 +194,7 @@ export function DiscountControl({ totals, disabled }: { totals: PosTotals; disab
           onClick={() => {
             setDiscount({ kind: "none" });
             setDraft("");
-            setOpen(false);
+            setOpen(!!defaultOpen);
           }}
           className="text-[11px] text-subtle hover:text-fg"
         >
@@ -246,6 +247,6 @@ export function DiscountControl({ totals, disabled }: { totals: PosTotals; disab
       </div>
       {discount.kind === "coupon" && totals.couponError && <p className="text-[11px] text-danger">{totals.couponError}</p>}
       {discount.kind === "coupon" && totals.coupon && <p className="text-[11px] text-success">{totals.coupon.description}</p>}
-    </div>
+    </fieldset>
   );
 }

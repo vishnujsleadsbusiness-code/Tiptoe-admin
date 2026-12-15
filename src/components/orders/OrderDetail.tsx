@@ -355,6 +355,22 @@ function PaymentCard({ order }: { order: Order }) {
               {order.pos.change ? (
                 <PosFact label="Change given" value={fmt(order.pos.change)} />
               ) : null}
+              {order.pos.paid !== undefined && (
+                <PosFact label="Paid so far" value={fmt(order.pos.paid)} />
+              )}
+              {order.pos.balance ? (
+                <PosFact
+                  label="Balance pending"
+                  value={fmt(order.pos.balance)}
+                />
+              ) : null}
+              {order.pos.collections?.map((c, i) => (
+                <PosFact
+                  key={i}
+                  label={`Collected ${formatDate(c.at)}`}
+                  value={`${fmt(c.amount)} · ${c.method}`}
+                />
+              ))}
               {order.pos.reference && (
                 <PosFact label="Reference" value={order.pos.reference} />
               )}

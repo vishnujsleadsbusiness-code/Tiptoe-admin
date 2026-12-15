@@ -69,6 +69,13 @@ export function Receipt({ order }: { order: Order }) {
         </div>
         <Line l={`Paid (${order.paymentMethod})`} r={fmt(order.pos?.tendered ?? order.total)} />
         {order.pos?.change ? <Line l="Change" r={fmt(order.pos.change)} /> : null}
+        {order.pos?.collections?.length ? <Line l="Paid later" r={fmt(order.pos.collections.reduce((a, c) => a + c.amount, 0))} /> : null}
+        {order.pos?.balance ? (
+          <div className="flex justify-between text-sm font-black">
+            <span>BALANCE DUE</span>
+            <span>{fmt(order.pos.balance)}</span>
+          </div>
+        ) : null}
         {order.pos?.reference && <Line l="Ref" r={order.pos.reference} />}
       </div>
 

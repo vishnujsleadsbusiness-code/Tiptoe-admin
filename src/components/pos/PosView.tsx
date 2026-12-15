@@ -4,7 +4,7 @@ import {
   Camera,
   CircleCheckBig,
   ExternalLink,
-  History,
+  // History, // phase 1: Held sales removed
   PauseCircle,
   Play,
   Printer,
@@ -118,7 +118,7 @@ export function PosView() {
   const lines = usePosStore((s) => s.lines);
   const discount = usePosStore((s) => s.discount);
   const customerId = usePosStore((s) => s.customerId);
-  const held = usePosStore((s) => s.held);
+  // const held = usePosStore((s) => s.held); // phase 1: Hold / Held removed
   const addItem = usePosStore((s) => s.addItem);
 
   const [picker, setPicker] = useState<{
@@ -131,7 +131,7 @@ export function PosView() {
   // const [receipt, setReceipt] = useState<Order | null>(null);
   // const [cartOpen, setCartOpen] = useState(false);
   // const [category, setCategory] = useState("all");
-  const [heldOpen, setHeldOpen] = useState(false);
+  // const [heldOpen, setHeldOpen] = useState(false); // phase 1: Hold / Held removed
   /** The sale just paid: shown as a banner with Print receipt, and used by the print portal. */
   const [lastSale, setLastSale] = useState<Order | null>(null);
   /** Bumped after each sale so the payment form starts fresh (Cash, exact amount). */
@@ -253,7 +253,7 @@ export function PosView() {
     [products, tryAdd, say],
   );
 
-  const anyModal = !!picker || camera || heldOpen; // phase 1: was also checkout || !!receipt
+  const anyModal = !!picker || camera; // phase 1: was also checkout || !!receipt || heldOpen
   useBarcodeScanner(handleCode, { enabled: !anyModal });
 
   // F2 focuses the search box, F9 pays (phase 1: was "opens payment").
@@ -322,12 +322,14 @@ export function PosView() {
     setTimeout(() => searchRef.current?.focus(), 50);
   };
 
+  /* Phase 1: Hold / Held removed.
   const holdSale = () => {
     const label = customer ? customer.name : undefined;
     usePosStore.getState().hold(label);
     // setCartOpen(false); // phase 1: no mobile cart sheet
     toast.info("Sale on hold", "Resume it from Held sales.");
   };
+  */
 
   /* Phase 1: the category chips and product grid are hidden; products are added from the search dropdown or by scanning.
   const visible = useMemo(() => {
@@ -371,6 +373,7 @@ export function PosView() {
                 </span>
               </p>
             </div>
+            {/* Phase 1: Held sales removed.
             <Button
               variant="secondary"
               onClick={() => setHeldOpen(true)}
@@ -378,6 +381,7 @@ export function PosView() {
             >
               Held{held.length ? ` (${held.length})` : ""}
             </Button>
+            */}
             <Button
               variant="secondary"
               onClick={() => setCamera(true)}
@@ -438,14 +442,22 @@ export function PosView() {
               <CircleCheckBig className="h-5 w-5 shrink-0 text-success" />
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-semibold text-fg">
-                  Sale {lastSale.number} paid · {fmt(lastSale.total)} by{" "}
-                  {lastSale.paymentMethod}
+                  Sale {lastSale.number}{" "}
+                  {lastSale.pos?.balance ? "saved" : "paid"} ·{" "}
+                  {fmt(lastSale.total)} by {lastSale.paymentMethod}
                 </p>
                 <p className="text-xs text-muted">
                   {lastSale.pos?.change
                     ? `Give change ${fmt(lastSale.pos.change)}. `
                     : ""}
                   {lastSale.customerName}
+                  {lastSale.pos?.balance ? (
+                    <span className="font-semibold text-warning">
+                      {" "}
+                      · {fmt(lastSale.pos.paid ?? 0)} paid,{" "}
+                      {fmt(lastSale.pos.balance)} pending
+                    </span>
+                  ) : null}
                 </p>
               </div>
               <div className="flex items-center gap-1.5">
@@ -479,7 +491,7 @@ export function PosView() {
 
           <SaleItems
             totals={totals}
-            onHold={holdSale}
+            // onHold={holdSale} // phase 1: Hold removed
             className="min-h-[14rem] lg:flex-1"
           />
 
@@ -591,7 +603,7 @@ export function PosView() {
           <CartPanel
             totals={totals}
             onCharge={() => setCheckout(true)}
-            onHold={holdSale}
+            // onHold={holdSale} // phase 1: Hold removed
             className="h-full"
           />
         </div>
@@ -682,12 +694,14 @@ export function PosView() {
       />
       */}
 
+      {/* Phase 1: Held sales removed.
       <HeldSalesModal
         open={heldOpen}
         onClose={() => setHeldOpen(false)}
         productMap={productMap}
         customers={customers}
       />
+      */}
 
       {/* Phase 1: no "Sale complete" dialog; the banner above the sale list offers Print receipt.
       <Modal
@@ -754,6 +768,7 @@ export function PosView() {
   );
 }
 
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- phase 1: Held sales removed from the POS; kept for restoring.
 function HeldSalesModal({
   open,
   onClose,

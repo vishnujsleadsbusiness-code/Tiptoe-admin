@@ -1,6 +1,6 @@
 "use client";
 
-import { Minus, PauseCircle, Plus, ScanBarcode, ShoppingCart, Trash2, X } from "lucide-react";
+import { Minus, /* PauseCircle, */ Plus, ScanBarcode, ShoppingCart, Trash2, X } from "lucide-react"; // phase 1: Hold removed
 import { type RefObject, useState } from "react";
 import { Button, ColorDot, Img, Input } from "@/components/ui";
 import { useCurrency } from "@/hooks/useCurrency";
@@ -10,6 +10,7 @@ import { DiscountControl, Row } from "./CartPanel";
 import { METHODS, type PaymentDetails } from "./CheckoutModal";
 import { CustomerPicker } from "./CustomerPicker";
 import { usePosStore } from "./posStore";
+import { useCustomerStore } from "@/store/entities";
 import { availableFor, type PosTotals, quickCashAmounts } from "./posUtils";
 
 /** True when any line asks for more pairs than are in stock. */
@@ -21,7 +22,8 @@ export function hasStockIssue(totals: PosTotals, lines: ReturnType<typeof usePos
 /*  Products in the sale: sits under the search / scan bar                    */
 /* -------------------------------------------------------------------------- */
 
-export function SaleItems({ totals, onHold, className }: { totals: PosTotals; onHold: () => void; className?: string }) {
+// phase 1: Hold removed, so onHold is optional and unused.
+export function SaleItems({ totals, className }: { totals: PosTotals; onHold?: () => void; className?: string }) {
   const fmt = useCurrency();
   const lines = usePosStore((s) => s.lines);
   const removeLine = usePosStore((s) => s.removeLine);
@@ -38,9 +40,11 @@ export function SaleItems({ totals, onHold, className }: { totals: PosTotals; on
           {!empty && <span className="rounded-md bg-accent/15 px-1.5 py-0.5 text-[11px] font-semibold text-accent">{totals.units}</span>}
         </div>
         <div className="flex shrink-0 items-center gap-1">
+          {/* Phase 1: Hold removed.
           <Button variant="ghost" size="sm" onClick={onHold} disabled={empty} icon={<PauseCircle className="h-3.5 w-3.5" />}>
             Hold
           </Button>
+          */}
           {confirmClear ? (
             <Button
               variant="danger"
@@ -178,11 +182,15 @@ export function PaymentSummary({ totals, onPay, payButtonRef, className }: Payme
 
   const empty = totals.rows.length === 0;
   const cfg = METHODS.find((m) => m.method === method)!;
+  const customer = useCustomerStore((s) => s.items.find((c) => c.id === customerId));
   const cash = tendered.trim() ? Number(tendered) : totals.total;
-  const cashValid = method !== "Cash" || (Number.isFinite(cash) && cash >= totals.total);
+  // Cash below the payable amount is allowed: the rest is kept as the customer's pending balance.
+  const cashValid = method !== "Cash" || (Number.isFinite(cash) && cash >= 0); // was: cash >= totals.total
   const change = method === "Cash" && Number.isFinite(cash) ? Math.max(0, cash - totals.total) : 0;
+  const balance = method === "Cash" && cashValid && !empty ? Math.max(0, Math.round((totals.total - cash) * 100) / 100) : 0;
+  const needsCustomer = balance > 0 && !customer;
   const stockIssue = hasStockIssue(totals, lines);
-  const canPay = !empty && !stockIssue && cashValid;
+  const canPay = !empty && !stockIssue && cashValid && !needsCustomer;
 
   // Not a <form>: the discount control inside has its own form, and forms cannot be nested.
   const pay = () => {
@@ -200,7 +208,7 @@ export function PaymentSummary({ totals, onPay, payButtonRef, className }: Payme
         <CustomerPicker value={customerId} onChange={setCustomer} />
 
         <div>
-          <DiscountControl key={empty ? "empty" : "active"} totals={totals} disabled={empty} />
+          <DiscountControl key={empty ? "empty" : "active"} totals={totals} disabled={empty} defaultOpen />
           <dl className="mt-3 space-y-1.5 text-sm">
             <Row label={`Subtotal (${totals.units} ${totals.units === 1 ? "item" : "items"})`} value={fmt(totals.subtotal)} />
             {totals.discount > 0 && <Row label={totals.discountLabel} value={`−${fmt(totals.discount)}`} valueClass="text-success" />}
@@ -247,10 +255,11 @@ export function PaymentSummary({ totals, onPay, payButtonRef, className }: Payme
               placeholder={String(totals.total)}
               onChange={(e) => setTendered(e.target.value.replace(/[^\d.]/g, ""))}
               onFocus={(e) => e.currentTarget.select()}
-              error={!cashValid}
+              error={!cashValid || needsCustomer}
               className="h-10 font-semibold tabular-nums"
             />
-            {!cashValid && <p className="text-[11px] text-danger">At least {fmt(totals.total)}</p>}
+            {!cashValid && <p className="text-[11px] text-danger">Enter a valid amount</p>}
+            {/* was: "At least {fmt(totals.total)}" — part payment is now allowed */}
             {!empty && (
               <div className="grid grid-cols-4 gap-1.5">
                 {quickCashAmounts(totals.total).map((v) => (
@@ -265,10 +274,22 @@ export function PaymentSummary({ totals, onPay, payButtonRef, className }: Payme
                 ))}
               </div>
             )}
-            <div className="flex items-center justify-between rounded-xl bg-success/10 px-3 py-2">
-              <span className="text-xs font-medium text-success">Change to return</span>
-              <span className="text-base font-semibold tabular-nums text-success">{fmt(change)}</span>
-            </div>
+            {balance > 0 ? (
+              <div className={cn("rounded-xl px-3 py-2", needsCustomer ? "bg-danger/10" : "bg-warning/10")}>
+                <div className="flex items-center justify-between">
+                  <span className={cn("text-xs font-medium", needsCustomer ? "text-danger" : "text-warning")}>Balance pending</span>
+                  <span className={cn("text-base font-semibold tabular-nums", needsCustomer ? "text-danger" : "text-warning")}>{fmt(balance)}</span>
+                </div>
+                <p className={cn("mt-0.5 text-[11px]", needsCustomer ? "text-danger" : "text-muted")}>
+                  {needsCustomer ? "Select a customer above to keep a pending balance." : `Added to ${customer!.name}'s pending amount.`}
+                </p>
+              </div>
+            ) : (
+              <div className="flex items-center justify-between rounded-xl bg-success/10 px-3 py-2">
+                <span className="text-xs font-medium text-success">Change to return</span>
+                <span className="text-base font-semibold tabular-nums text-success">{fmt(change)}</span>
+              </div>
+            )}
           </div>
         ) : (
           <div className="space-y-1.5">
@@ -289,11 +310,11 @@ export function PaymentSummary({ totals, onPay, payButtonRef, className }: Payme
 
       <div className="border-t border-line p-4">
         <div className="flex items-end justify-between">
-          <span className="text-sm font-medium text-muted">Total</span>
+          <span className="text-sm font-medium text-muted">Payable amount</span>
           <span className="text-2xl font-semibold tabular-nums tracking-tight text-fg">{fmt(totals.total)}</span>
         </div>
         <Button ref={payButtonRef} size="lg" className="mt-3 w-full text-base" onClick={pay} disabled={!canPay}>
-          Pay {fmt(totals.total)}
+          {balance > 0 ? `Pay ${fmt(cash)} · ${fmt(balance)} pending` : `Pay ${fmt(totals.total)}`}
           <kbd className="ml-1 hidden rounded bg-accent-fg/10 px-1.5 py-0.5 text-[10px] font-medium sm:inline">F9</kbd>
         </Button>
       </div>

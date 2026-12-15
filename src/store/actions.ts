@@ -4,6 +4,7 @@
  */
 import type { ActivityType, AppNotification, Order, OrderItem, OrderStatus, PaymentMethod, PaymentStatus, StockAdjustmentType } from "@/types";
 import { seedCategoryPhoto, seedCostPrice, seedProductPhotos } from "@/data/seed";
+import { formatCurrency } from "@/utils/format";
 import { uid } from "@/utils/helpers";
 import { STORAGE_PREFIX } from "./createEntityStore";
 import {
@@ -181,6 +182,13 @@ export function completePosSale(input: PosSaleInput): { ok: true; order: Order }
   const products = useProductStore.getState();
   if (!input.lines.length) return { ok: false, error: "The cart is empty" };
 
+  // Part payment: cash below the total leaves a balance, which needs a saved customer to owe it.
+  const paid = input.tendered !== undefined ? Math.max(0, Math.min(input.tendered, input.total)) : input.total;
+  const balance = Math.round((input.total - paid) * 100) / 100;
+  if (balance > 0 && !useCustomerStore.getState().getById(input.customer.id)) {
+    return { ok: false, error: "Attach a customer to keep a pending balance" };
+  }
+
   // 1) Validate stock across all lines (lines can share a size or a colour).
   const need = new Map<string, { size: Map<string, number>; color: Map<string, number> }>();
   for (const l of input.lines) {
@@ -266,9 +274,15 @@ export function completePosSale(input: PosSaleInput): { ok: true; order: Order }
     total: input.total,
     couponCode: input.couponCode,
     paymentMethod: input.paymentMethod,
-    paymentStatus: "Paid",
+    paymentStatus: balance > 0 ? "Pending" : "Paid",
     status: "Delivered",
-    timeline: [{ status: "Delivered", date: now, note: `Sold in store (POS) by ${cashier}` }],
+    timeline: [
+      {
+        status: "Delivered",
+        date: now,
+        note: `Sold in store (POS) by ${cashier}${balance > 0 ? ` · ${formatCurrency(paid)} paid, ${formatCurrency(balance)} pending` : ""}`,
+      },
+    ],
     notes: input.note?.trim() || undefined,
     channel: "pos",
     pos: {
@@ -277,12 +291,65 @@ export function completePosSale(input: PosSaleInput): { ok: true; order: Order }
       change: input.tendered !== undefined ? Math.max(0, Math.round((input.tendered - input.total) * 100) / 100) : undefined,
       reference: input.reference?.trim() || undefined,
       roundOff: input.roundOff || undefined,
+      paid: balance > 0 ? paid : undefined,
+      balance: balance > 0 ? balance : undefined,
     },
     createdAt: now,
   };
   useOrderStore.getState().add(order);
-  logActivity("order", `POS sale ${number} · ${items.reduce((a, i) => a + i.quantity, 0)} items paid by ${input.paymentMethod}`);
+  logActivity(
+    "order",
+    `POS sale ${number} · ${items.reduce((a, i) => a + i.quantity, 0)} items paid by ${input.paymentMethod}${balance > 0 ? ` · ${formatCurrency(balance)} pending from ${input.customer.name}` : ""}`,
+  );
   return { ok: true, order };
+}
+
+/**
+ * Collects a payment against a customer's pending balance. The amount is applied to the oldest
+ * pending sales first; each sale's payment status turns "Paid" once its balance reaches zero.
+ */
+export function collectBalance(
+  customerId: string,
+  amount: number,
+  method: PaymentMethod,
+  reference?: string,
+): { ok: true; applied: number; remaining: number; settled: number } | { ok: false; error: string } {
+  const round2 = (n: number) => Math.round(n * 100) / 100;
+  const pending = useOrderStore
+    .getState()
+    .items.filter((o) => o.customerId === customerId && o.status !== "Cancelled" && o.status !== "Returned" && (o.pos?.balance ?? 0) > 0)
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const owed = round2(pending.reduce((a, o) => a + (o.pos?.balance ?? 0), 0));
+  if (!Number.isFinite(amount) || amount <= 0) return { ok: false, error: "Enter an amount above zero" };
+  if (owed <= 0) return { ok: false, error: "Nothing is pending for this customer" };
+  if (round2(amount) > owed) return { ok: false, error: `Only ${formatCurrency(owed)} is pending` };
+
+  const now = new Date().toISOString();
+  const by = actorName();
+  let left = round2(amount);
+  let settled = 0;
+  for (const o of pending) {
+    if (left <= 0) break;
+    const bal = o.pos!.balance!;
+    const take = round2(Math.min(bal, left));
+    left = round2(left - take);
+    const newBal = round2(bal - take);
+    if (newBal <= 0) settled += 1;
+    useOrderStore.getState().update(o.id, {
+      paymentStatus: newBal > 0 ? "Pending" : "Paid",
+      pos: {
+        ...o.pos!,
+        paid: round2((o.pos!.paid ?? o.total - bal) + take),
+        balance: newBal > 0 ? newBal : 0,
+        collections: [...(o.pos!.collections ?? []), { amount: take, method, reference: reference?.trim() || undefined, by, at: now }],
+      },
+      updatedAt: now,
+    });
+  }
+  const customer = useCustomerStore.getState().getById(customerId);
+  const remaining = round2(owed - amount);
+  logActivity("order", `Collected ${formatCurrency(amount)} by ${method} from ${customer?.name ?? "customer"}${remaining > 0 ? ` · ${formatCurrency(remaining)} still pending` : " · balance cleared"}`);
+  return { ok: true, applied: round2(amount), remaining, settled };
 }
 
 /* ---------------- Demo data ---------------- */

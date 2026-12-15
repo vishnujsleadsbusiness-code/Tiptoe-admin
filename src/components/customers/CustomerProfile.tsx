@@ -5,6 +5,7 @@ import {
   Ban,
   CalendarDays,
   Clock,
+  HandCoins,
   IndianRupee,
   Mail,
   MapPin,
@@ -38,11 +39,13 @@ import {
   type FilterDef,
 } from "@/components/ui";
 import { useCurrency } from "@/hooks/useCurrency";
+import { customerBalances } from "@/lib/balances";
 import { logActivity } from "@/store/actions";
 import { useCategoryStore, useCustomerStore, useOrderStore, useProductStore, useReviewStore } from "@/store/entities";
 import { toast } from "@/store/ui";
 import { ORDER_STATUSES, type Order } from "@/types";
 import { formatDate, timeAgo } from "@/utils/format";
+import { CollectBalanceModal } from "./CollectBalanceModal";
 import { CustomerFormModal } from "./CustomerFormModal";
 
 const orderFilters: FilterDef<Order>[] = [
@@ -60,8 +63,11 @@ export function CustomerProfile() {
   const categories = useCategoryStore((s) => s.items);
   const allReviews = useReviewStore((s) => s.items);
   const [editOpen, setEditOpen] = useState(false);
+  const [collectOpen, setCollectOpen] = useState(false);
 
   const customer = useMemo(() => customers.find((c) => c.id === id), [customers, id]);
+  /** Pending (unpaid) amount from part-paid POS sales. */
+  const balance = useMemo(() => customerBalances(allOrders).get(id), [allOrders, id]);
   const orders = useMemo(() => allOrders.filter((o) => o.customerId === id), [allOrders, id]);
   const reviews = useMemo(() => allReviews.filter((r) => r.customerId === id), [allReviews, id]);
 
@@ -193,6 +199,32 @@ export function CustomerProfile() {
         </div>
       </Card>
 
+      {balance.amount > 0 && (
+        <div className="mb-6 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl border border-warning/30 bg-warning/10 px-5 py-4">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-warning/15 text-warning">
+            <HandCoins className="h-5 w-5" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-medium uppercase tracking-wider text-muted">Pending amount</p>
+            <p className="text-2xl font-semibold tabular-nums text-warning">{fmt(balance.amount)}</p>
+            <p className="text-xs text-muted">
+              {balance.orders.length} {balance.orders.length === 1 ? "sale" : "sales"} not fully paid:{" "}
+              {balance.orders.map((o, i) => (
+                <span key={o.id}>
+                  {i > 0 && ", "}
+                  <Link href={`/orders/${o.id}`} className="text-fg hover:text-accent">
+                    {o.number}
+                  </Link>
+                </span>
+              ))}
+            </p>
+          </div>
+          <Button icon={<HandCoins className="h-4 w-4" />} onClick={() => setCollectOpen(true)}>
+            Pay pending amount
+          </Button>
+        </div>
+      )}
+
       <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <StatCard index={0} label="Total Orders" value={stats.count} icon={<ShoppingBag />} tone="info" />
         <StatCard index={1} label="Total Spent" value={fmt(stats.spent)} icon={<IndianRupee />} tone="accent" highlight hint="Excludes cancelled" />
@@ -307,6 +339,7 @@ export function CustomerProfile() {
       </div>
 
       <CustomerFormModal open={editOpen} customer={customer} onClose={() => setEditOpen(false)} />
+      <CollectBalanceModal customer={collectOpen ? customer : null} onClose={() => setCollectOpen(false)} />
     </div>
   );
 }
