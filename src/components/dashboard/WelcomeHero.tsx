@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { ArrowRight, CalendarDays, ChartColumn, Plus, ShoppingBag } from "lucide-react";
+import { /* ArrowRight, */ CalendarDays /* , ChartColumn, Plus, ShoppingBag */ } from "lucide-react"; // banner buttons removed
 import Link from "next/link";
 
 // const HERO_PHOTO = "/images/banners/runner-2.jpg"; // banner photo removed
@@ -70,6 +70,7 @@ export function WelcomeHero({ greeting, firstName, dateLabel, pending, lowStock,
             . Here&apos;s your store at a glance.
           </p>
 
+          {/* Banner buttons removed: Add product and New sale are in the top bar (top right), Reports is in the menu.
           <div className="mt-6 flex flex-wrap gap-2">
             <Link
               href="/products/new"
@@ -77,7 +78,7 @@ export function WelcomeHero({ greeting, firstName, dateLabel, pending, lowStock,
             >
               <Plus className="h-4 w-4" /> Add product
             </Link>
-            {/* Phase 1: Online Orders is hidden; "Manage orders" (href="/orders") replaced by New sale. */}
+            (Phase 1: Online Orders is hidden; "Manage orders" (href="/orders") replaced by New sale.)
             <Link
               href="/pos"
               className="inline-flex h-10 items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-4 text-sm font-medium text-white backdrop-blur transition hover:bg-white/10"
@@ -91,6 +92,7 @@ export function WelcomeHero({ greeting, firstName, dateLabel, pending, lowStock,
               <ChartColumn className="h-4 w-4" /> Reports <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
+          */}
         </div>
 
         {/* Snapshot boxes (Today, Orders today, AOV · 30d) removed from the banner; today's numbers are in the Today cards.

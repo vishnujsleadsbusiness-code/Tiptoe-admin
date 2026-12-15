@@ -27,13 +27,13 @@ import {
   useOrderStore,
   useProductStore,
 } from "@/store/entities";
-import { useSettingsStore } from "@/store/settings";
+// import { useSettingsStore } from "@/store/settings"; // only used by the removed welcome banner
 import type { Customer, Order, Product } from "@/types";
 import { formatNumber } from "@/utils/format";
 import { CategoryPerformanceChart, DailySalesChart, MonthlyRevenueChart /* , OrdersOverviewChart */ } from "./charts"; // phase 1: Orders Overview is hidden
 import { BestSellers, LowStockAlerts, /* RecentActivity, */ RecentOrders, TopCategories } from "./panels"; // phase 1: Recent Activity is hidden
 import { ProfitPanel } from "./ProfitPanel";
-import { WelcomeHero } from "./WelcomeHero";
+// import { WelcomeHero } from "./WelcomeHero"; // welcome banner removed from the dashboard
 
 const DAY = 86_400_000;
 
@@ -86,6 +86,7 @@ function computeKpis(orders: Order[], products: Product[], customers: Customer[]
   };
 }
 
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- kept for the commented-out welcome banner
 function greeting() {
   const h = new Date().getHours();
   return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
@@ -99,7 +100,7 @@ export function DashboardView() {
   const customers = useCustomerStore((s) => s.items);
   const categories = useCategoryStore((s) => s.items);
   // const activities = useActivityStore((s) => s.items); // phase 1: Recent Activity is hidden
-  const name = useSettingsStore((s) => s.settings.profile.name);
+  // const name = useSettingsStore((s) => s.settings.profile.name); // only used by the removed welcome banner
 
   const kpi = useMemo(() => computeKpis(orders, products, customers), [orders, products, customers]);
   /** Pending amounts from part-paid POS sales. */
@@ -107,20 +108,21 @@ export function DashboardView() {
 
   return (
     <div>
+      {/* Welcome banner removed from the dashboard (kept here, commented, to restore; also restore the WelcomeHero import, greeting() and name).
       <WelcomeHero
         greeting={greeting()}
         firstName={name.split(" ")[0]}
         dateLabel={new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
         pending={kpi.pending}
         lowStock={kpi.lowStock}
-        /* Banner boxes removed; today's numbers are in the Today cards below.
+        (snapshot boxes were removed earlier; today's numbers are in the Today cards below)
         snapshot={[
           { label: "Today", value: fmt(kpi.todayRevenue, { compact: true }) },
           { label: "Orders today", value: formatNumber(kpi.todayOrders) },
           { label: "AOV · 30d", value: fmt(kpi.aov30, { compact: true }) },
         ]}
-        */
       />
+      */}
 
       {loading ? (
         <DashboardSkeleton />
