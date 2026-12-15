@@ -28,14 +28,29 @@ export function ProductSearch({ products, brandName, categoryName, onPick, onCod
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
+  /** Phase 1: with the product grid hidden, clicking the empty box (or pressing ↓) lists popular products. */
+  const [browse, setBrowse] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   const localRef = useRef<HTMLInputElement>(null);
   const ref = inputRef ?? localRef;
-  useClickOutside(wrapRef, () => setOpen(false), open);
+  useClickOutside(
+    wrapRef,
+    () => {
+      setOpen(false);
+      setBrowse(false);
+    },
+    open,
+  );
 
   const results = useMemo(() => {
     const term = q.trim().toLowerCase();
-    if (!term) return [];
+    if (!term) {
+      if (!browse) return [];
+      return products
+        .filter(isSellable)
+        .sort((a, b) => b.sold - a.sold || a.name.localeCompare(b.name))
+        .slice(0, MAX_RESULTS);
+    }
     const scored: { p: Product; score: number }[] = [];
     for (const p of products) {
       const sku = p.sku.toLowerCase();
@@ -53,20 +68,26 @@ export function ProductSearch({ products, brandName, categoryName, onPick, onCod
       .sort((a, b) => b.score - a.score || a.p.name.localeCompare(b.p.name))
       .slice(0, MAX_RESULTS)
       .map((s) => s.p);
-  }, [q, products, brandName, categoryName]);
+  }, [q, browse, products, brandName, categoryName]);
 
   const pick = (p: Product) => {
     if (!isSellable(p)) return;
     onPick(p);
     setQ("");
     setOpen(false);
+    setBrowse(false);
     ref.current?.focus();
   };
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "ArrowDown") {
       e.preventDefault();
-      setOpen(true);
+      if (!open || (!q.trim() && !browse)) {
+        setBrowse(true);
+        setOpen(true);
+        setActive(0);
+        return;
+      }
       setActive((a) => Math.min(results.length - 1, a + 1));
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
@@ -74,7 +95,11 @@ export function ProductSearch({ products, brandName, categoryName, onPick, onCod
     } else if (e.key === "Enter") {
       e.preventDefault();
       const text = q.trim();
-      if (!text) return;
+      if (!text) {
+        // Browsing popular products: Enter picks the highlighted one.
+        if (showList && results[active]) pick(results[active]);
+        return;
+      }
       // A scanned/typed barcode wins over the highlighted result.
       if (onCode(text)) {
         setQ("");
@@ -85,11 +110,14 @@ export function ProductSearch({ products, brandName, categoryName, onPick, onCod
       if (r) pick(r);
     } else if (e.key === "Escape") {
       if (q) setQ("");
-      else setOpen(false);
+      else {
+        setOpen(false);
+        setBrowse(false);
+      }
     }
   };
 
-  const showList = open && q.trim().length > 0;
+  const showList = open && (q.trim().length > 0 || browse); // phase 1: was q.trim().length > 0
 
   return (
     <div ref={wrapRef} className="relative">
@@ -105,6 +133,10 @@ export function ProductSearch({ products, brandName, categoryName, onPick, onCod
             setOpen(true);
           }}
           onFocus={() => setOpen(true)}
+          onClick={() => {
+            setBrowse(true);
+            setOpen(true);
+          }}
           onKeyDown={onKeyDown}
           placeholder="Scan barcode or search name, SKU, brand…"
           aria-label="Scan or search products"
@@ -146,10 +178,15 @@ export function ProductSearch({ products, brandName, categoryName, onPick, onCod
             transition={{ duration: 0.12 }}
             className="absolute inset-x-0 z-40 mt-2 max-h-[60vh] overflow-y-auto rounded-xl border border-line bg-card p-1.5 shadow-2xl shadow-black/40"
           >
+            {!q.trim() && results.length > 0 && (
+              <li role="presentation" className="px-2.5 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-wider text-subtle">
+                Popular products · type to search
+              </li>
+            )}
             {results.length === 0 ? (
               <li className="px-3 py-6 text-center text-sm text-muted">
-                No products match “{q.trim()}”.
-                <span className="mt-1 block text-xs text-subtle">Press Enter to try it as a barcode.</span>
+                {q.trim() ? `No products match “${q.trim()}”.` : "No products in stock."}
+                {q.trim() && <span className="mt-1 block text-xs text-subtle">Press Enter to try it as a barcode.</span>}
               </li>
             ) : (
               results.map((p, i) => {

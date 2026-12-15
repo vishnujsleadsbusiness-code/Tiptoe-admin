@@ -145,7 +145,7 @@ export function CartPanel({ totals, onCharge, onHold, className }: CartPanelProp
   );
 }
 
-function Row({ label, value, valueClass }: { label: string; value: string; valueClass?: string }) {
+export function Row({ label, value, valueClass }: { label: string; value: string; valueClass?: string }) {
   return (
     <div className="flex justify-between gap-3">
       <dt className="text-muted">{label}</dt>
@@ -161,7 +161,7 @@ const MODES: { kind: CartDiscount["kind"]; label: string }[] = [
   { kind: "coupon", label: "Coupon" },
 ];
 
-function DiscountControl({ totals, disabled }: { totals: PosTotals; disabled: boolean }) {
+export function DiscountControl({ totals, disabled }: { totals: PosTotals; disabled: boolean }) {
   const discount = usePosStore((s) => s.discount);
   const setDiscount = usePosStore((s) => s.setDiscount);
   const [open, setOpen] = useState(discount.kind !== "none");

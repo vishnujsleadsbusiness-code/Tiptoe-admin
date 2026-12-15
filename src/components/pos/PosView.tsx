@@ -2,15 +2,17 @@
 
 import {
   Camera,
+  CircleCheckBig,
   ExternalLink,
   History,
   PauseCircle,
   Play,
   Printer,
-  ReceiptText,
+  // ReceiptText, // phase 1: sale-complete dialog removed
   ScanBarcode,
-  ShoppingCart,
+  // ShoppingCart, // phase 1: mobile cart bar removed
   Trash2,
+  X,
 } from "lucide-react";
 import Link from "next/link";
 import {
@@ -47,8 +49,9 @@ import type { Order, Product } from "@/types";
 import { cn } from "@/utils/cn";
 import { timeAgo } from "@/utils/format";
 import { CameraScanner } from "./CameraScanner";
-import { CartPanel } from "./CartPanel";
-import { CheckoutModal, type PaymentDetails } from "./CheckoutModal";
+// import { CartPanel } from "./CartPanel"; // phase 1: replaced by SaleItems + PaymentSummary on one page
+// import { CheckoutModal } from "./CheckoutModal"; // phase 1: Pay completes the sale without a dialog
+import type { PaymentDetails } from "./CheckoutModal";
 import { ProductSearch } from "./ProductSearch";
 import { usePosStore } from "./posStore";
 import {
@@ -58,7 +61,8 @@ import {
   unitPrice,
   WALK_IN_ID,
 } from "./posUtils";
-import { Receipt, ReceiptPrintPortal } from "./Receipt";
+import { /* Receipt, */ ReceiptPrintPortal } from "./Receipt";
+import { PaymentSummary, SaleItems } from "./SalePanels";
 import { VariantPicker } from "./VariantPicker";
 
 /**
@@ -122,11 +126,17 @@ export function PosView() {
     size?: string;
   } | null>(null);
   const [camera, setCamera] = useState(false);
-  const [checkout, setCheckout] = useState(false);
-  const [receipt, setReceipt] = useState<Order | null>(null);
+  // Phase 1: no payment dialog, no receipt dialog, no mobile cart sheet and no category grid.
+  // const [checkout, setCheckout] = useState(false);
+  // const [receipt, setReceipt] = useState<Order | null>(null);
+  // const [cartOpen, setCartOpen] = useState(false);
+  // const [category, setCategory] = useState("all");
   const [heldOpen, setHeldOpen] = useState(false);
-  const [cartOpen, setCartOpen] = useState(false);
-  const [category, setCategory] = useState("all");
+  /** The sale just paid: shown as a banner with Print receipt, and used by the print portal. */
+  const [lastSale, setLastSale] = useState<Order | null>(null);
+  /** Bumped after each sale so the payment form starts fresh (Cash, exact amount). */
+  const [saleKey, setSaleKey] = useState(0);
+  const payRef = useRef<HTMLButtonElement>(null);
   const [flash, setFlash] = useState<{
     ok: boolean;
     text: string;
@@ -153,12 +163,14 @@ export function PosView() {
     [lines, productMap, discount, coupons, taxSettings],
   );
   const customer = customers.find((c) => c.id === customerId);
+  /* Phase 1: only used by the product grid, which is hidden.
   const inCart = useMemo(() => {
     const m = new Map<string, number>();
     for (const l of lines)
       m.set(l.productId, (m.get(l.productId) ?? 0) + l.quantity);
     return m;
   }, [lines]);
+  */
 
   const today = useMemo(() => {
     const from = startOfToday();
@@ -241,10 +253,10 @@ export function PosView() {
     [products, tryAdd, say],
   );
 
-  const anyModal = !!picker || camera || checkout || !!receipt || heldOpen;
+  const anyModal = !!picker || camera || heldOpen; // phase 1: was also checkout || !!receipt
   useBarcodeScanner(handleCode, { enabled: !anyModal });
 
-  // F2 focuses the search box, F9 opens payment.
+  // F2 focuses the search box, F9 pays (phase 1: was "opens payment").
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (anyModal) return;
@@ -253,7 +265,8 @@ export function PosView() {
         searchRef.current?.focus();
       } else if (e.key === "F9" && usePosStore.getState().lines.length) {
         e.preventDefault();
-        setCheckout(true);
+        // setCheckout(true); // phase 1: no payment dialog
+        payRef.current?.click(); // a disabled Pay button ignores this
       }
     };
     window.addEventListener("keydown", onKey);
@@ -294,22 +307,29 @@ export function PosView() {
       return;
     }
     usePosStore.getState().clear();
-    setCheckout(false);
-    setCartOpen(false);
-    setReceipt(res.order);
-    toast.success(
-      `Sale ${res.order.number} completed`,
-      `${fmt(res.order.total)} paid by ${res.order.paymentMethod}`,
-    );
+    // Phase 1: no payment or receipt dialog. The sale is done; a banner offers Print receipt.
+    // setCheckout(false);
+    // setCartOpen(false);
+    // setReceipt(res.order);
+    setLastSale(res.order);
+    setSaleKey((k) => k + 1);
+    // Phase 1: the paid banner above the sale list replaces this toast (it covered the Pay button).
+    // toast.success(
+    //   `Sale ${res.order.number} completed`,
+    //   `${fmt(res.order.total)} paid by ${res.order.paymentMethod}`,
+    // );
+    setFlash(null);
+    setTimeout(() => searchRef.current?.focus(), 50);
   };
 
   const holdSale = () => {
     const label = customer ? customer.name : undefined;
     usePosStore.getState().hold(label);
-    setCartOpen(false);
+    // setCartOpen(false); // phase 1: no mobile cart sheet
     toast.info("Sale on hold", "Resume it from Held sales.");
   };
 
+  /* Phase 1: the category chips and product grid are hidden; products are added from the search dropdown or by scanning.
   const visible = useMemo(() => {
     const list =
       category === "all"
@@ -330,9 +350,10 @@ export function PosView() {
       ),
     [categories, products],
   );
+  */
 
   return (
-    <div className="pb-24 lg:pb-0">
+    <div /* phase 1: was className="pb-24 lg:pb-0" (room for the mobile cart bar) */>
       <PageHeader
         className="lg:mb-4"
         title="Point of Sale"
@@ -346,7 +367,7 @@ export function PosView() {
               <p className="text-sm font-semibold tabular-nums text-fg">
                 {fmt(today.revenue)}{" "}
                 <span className="font-normal text-muted">
-                  · {today.count} bills
+                  · {today.count} {today.count === 1 ? "bill" : "bills"}
                 </span>
               </p>
             </div>
@@ -370,9 +391,9 @@ export function PosView() {
 
       <div
         ref={workRef}
-        className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[minmax(0,1fr)] xl:grid-cols-[minmax(0,1fr)_400px]"
+        className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[minmax(0,1fr)] xl:grid-cols-[minmax(0,1fr)_400px]"
       >
-        {/* Catalogue */}
+        {/* Search / scan, then the products added to this sale */}
         <div className="flex min-w-0 flex-col gap-3 lg:min-h-0">
           <ProductSearch
             products={products}
@@ -409,6 +430,60 @@ export function PosView() {
             )}
           </div>
 
+          {lastSale && (
+            <div
+              role="status"
+              className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-success/30 bg-success/10 px-4 py-3"
+            >
+              <CircleCheckBig className="h-5 w-5 shrink-0 text-success" />
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-semibold text-fg">
+                  Sale {lastSale.number} paid · {fmt(lastSale.total)} by{" "}
+                  {lastSale.paymentMethod}
+                </p>
+                <p className="text-xs text-muted">
+                  {lastSale.pos?.change
+                    ? `Give change ${fmt(lastSale.pos.change)}. `
+                    : ""}
+                  {lastSale.customerName}
+                </p>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  icon={<Printer className="h-3.5 w-3.5" />}
+                  onClick={() => window.print()}
+                >
+                  Print receipt
+                </Button>
+                <ButtonLink
+                  size="sm"
+                  variant="ghost"
+                  href={`/orders/${lastSale.id}`}
+                  icon={<ExternalLink className="h-3.5 w-3.5" />}
+                >
+                  View
+                </ButtonLink>
+                <Button
+                  size="icon-sm"
+                  variant="ghost"
+                  aria-label="Dismiss"
+                  onClick={() => setLastSale(null)}
+                >
+                  <X className="h-4 w-4" />
+                </Button>
+              </div>
+            </div>
+          )}
+
+          <SaleItems
+            totals={totals}
+            onHold={holdSale}
+            className="min-h-[14rem] lg:flex-1"
+          />
+
+          {/* Phase 1: category chips and the product grid are hidden (search dropdown and scanning only).
           <div
             className="flex flex-wrap gap-2"
             role="tablist"
@@ -499,9 +574,19 @@ export function PosView() {
               </ul>
             </div>
           )}
+          */}
         </div>
 
-        {/* Cart: full-height column on laptop and desktop */}
+        {/* Payment summary: beside the list on laptop and desktop, below it on phones */}
+        <PaymentSummary
+          key={saleKey}
+          totals={totals}
+          onPay={complete}
+          payButtonRef={payRef}
+          className="lg:h-full"
+        />
+
+        {/* Phase 1: the cart column is replaced by SaleItems + PaymentSummary.
         <div className="hidden min-h-0 lg:block">
           <CartPanel
             totals={totals}
@@ -510,9 +595,10 @@ export function PosView() {
             className="h-full"
           />
         </div>
+        */}
       </div>
 
-      {/* Mobile cart bar */}
+      {/* Phase 1: the mobile cart bar, cart sheet and payment dialog are hidden; everything is on the page.
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg/90 p-3 backdrop-blur-xl lg:hidden no-print">
         <div className="flex items-center gap-3">
           <button
@@ -561,6 +647,7 @@ export function PosView() {
           className="border-0 bg-transparent"
         />
       </Modal>
+      */}
 
       <VariantPicker
         product={picker?.product ?? null}
@@ -585,6 +672,7 @@ export function PosView() {
         onDetected={handleCode}
       />
 
+      {/* Phase 1: Pay completes the sale straight away, so there is no payment dialog.
       <CheckoutModal
         open={checkout}
         totals={totals}
@@ -592,6 +680,7 @@ export function PosView() {
         onClose={() => setCheckout(false)}
         onComplete={complete}
       />
+      */}
 
       <HeldSalesModal
         open={heldOpen}
@@ -600,6 +689,7 @@ export function PosView() {
         customers={customers}
       />
 
+      {/* Phase 1: no "Sale complete" dialog; the banner above the sale list offers Print receipt.
       <Modal
         open={!!receipt}
         onClose={() => setReceipt(null)}
@@ -658,7 +748,8 @@ export function PosView() {
           </div>
         )}
       </Modal>
-      <ReceiptPrintPortal order={receipt} />
+      */}
+      <ReceiptPrintPortal order={lastSale} />
     </div>
   );
 }

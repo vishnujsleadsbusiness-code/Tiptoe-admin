@@ -15,7 +15,7 @@ export interface PaymentDetails {
   note?: string;
 }
 
-const METHODS: { method: PaymentMethod; label: string; icon: typeof Banknote; refLabel?: string; refHint?: string }[] = [
+export const METHODS: { method: PaymentMethod; label: string; icon: typeof Banknote; refLabel?: string; refHint?: string }[] = [
   { method: "Cash", label: "Cash", icon: Banknote },
   { method: "UPI", label: "UPI", icon: Smartphone, refLabel: "UPI transaction ID", refHint: "From the customer's payment app (optional)" },
   { method: "Card", label: "Card", icon: CreditCard, refLabel: "Card approval code", refHint: "From the card terminal slip (optional)" },
