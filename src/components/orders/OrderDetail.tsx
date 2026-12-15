@@ -211,7 +211,57 @@ function OrderItemsCard({ order }: { order: Order }) {
         description={`${order.items.length} product${order.items.length > 1 ? "s" : ""} in this order`}
         icon={<ShoppingBag />}
       />
-      <div className="mt-4 overflow-x-auto">
+      {/* Phones: one stacked row per item, so nothing scrolls sideways */}
+      <ul className="mt-4 divide-y divide-line/60 border-t border-line sm:hidden">
+        {order.items.map((it, i) => {
+          const product = products.find((p) => p.id === it.productId);
+          const hex =
+            product?.colors.find((c) => c.name === it.color)?.hex ??
+            COLOR_OPTIONS.find((c) => c.name === it.color)?.hex;
+          return (
+            <li key={`${it.productId}-${i}`} className="flex gap-3 px-5 py-3.5">
+              <Img
+                src={product?.thumbnail ?? it.image}
+                alt={it.name}
+                className="h-14 w-14 shrink-0 rounded-xl border border-line"
+              />
+              <div className="min-w-0 flex-1">
+                <div className="flex items-start justify-between gap-3">
+                  {product ? (
+                    <Link
+                      href={`/products/${product.id}`}
+                      className="min-w-0 break-words text-sm font-medium text-fg hover:text-accent"
+                    >
+                      {it.name}
+                    </Link>
+                  ) : (
+                    <p className="min-w-0 break-words text-sm font-medium text-fg">
+                      {it.name}
+                    </p>
+                  )}
+                  <span className="shrink-0 text-sm font-semibold tabular-nums text-fg">
+                    {fmt(it.price * it.quantity)}
+                  </span>
+                </div>
+                <p className="truncate font-mono text-[11px] text-subtle">
+                  {it.sku}
+                </p>
+                <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
+                  <span>Size {it.size}</span>
+                  <span className="flex items-center gap-1.5">
+                    {hex && <ColorDot hex={hex} title={it.color} />}
+                    {it.color}
+                  </span>
+                  <span className="tabular-nums">
+                    {it.quantity} × {fmt(it.price)}
+                  </span>
+                </div>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      <div className="mt-4 hidden overflow-x-auto sm:block">
         <table className="w-full min-w-[560px] text-sm">
           <thead>
             <tr className="border-y border-line bg-bg/40 text-[11px] uppercase tracking-wider text-subtle">

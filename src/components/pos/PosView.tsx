@@ -439,10 +439,12 @@ export function PosView() {
           {lastSale && (
             <div
               role="status"
-              className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-success/30 bg-success/10 px-4 py-3"
+              /* Phones: icon, text and dismiss on the first row, the buttons full width below.
+                 Wider: everything on one row (buttons wrap under the text if the column is narrow). */
+              className="flex flex-wrap items-start gap-x-3 gap-y-3 rounded-2xl border border-success/30 bg-success/10 px-4 py-3 sm:items-center sm:gap-x-4"
             >
-              <CircleCheckBig className="h-5 w-5 shrink-0 text-success" />
-              <div className="min-w-0 flex-1">
+              <CircleCheckBig className="mt-0.5 h-5 w-5 shrink-0 text-success sm:mt-0" />
+              <div className="min-w-0 flex-1 basis-48 break-words">
                 <p className="text-sm font-semibold text-fg">
                   Sale {lastSale.number}{" "}
                   {lastSale.pos?.balance ? "saved" : "paid"} ·{" "}
@@ -462,7 +464,16 @@ export function PosView() {
                   ) : null}
                 </p>
               </div>
-              <div className="flex items-center gap-1.5">
+              <Button
+                size="icon-sm"
+                variant="ghost"
+                aria-label="Dismiss"
+                onClick={() => setLastSale(null)}
+                className="-mr-1 -mt-1 shrink-0 sm:order-last sm:m-0"
+              >
+                <X className="h-4 w-4" />
+              </Button>
+              <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center sm:gap-1.5">
                 <Button
                   size="sm"
                   variant="secondary"
@@ -473,20 +484,13 @@ export function PosView() {
                 </Button>
                 <ButtonLink
                   size="sm"
-                  variant="ghost"
+                  variant="secondary"
                   href={`/orders/${lastSale.id}`}
                   icon={<ExternalLink className="h-3.5 w-3.5" />}
+                  className="sm:border-transparent sm:bg-transparent"
                 >
                   View
                 </ButtonLink>
-                <Button
-                  size="icon-sm"
-                  variant="ghost"
-                  aria-label="Dismiss"
-                  onClick={() => setLastSale(null)}
-                >
-                  <X className="h-4 w-4" />
-                </Button>
               </div>
             </div>
           )}
