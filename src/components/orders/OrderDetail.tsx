@@ -50,6 +50,7 @@ import type { Order, OrderStatus } from "@/types";
 import { formatDate, timeAgo } from "@/utils/format";
 import { CancelOrderDialog } from "./CancelOrderDialog";
 import { ReceiptModal } from "@/components/pos/Receipt";
+import { WhatsAppReceiptButton } from "@/components/pos/WhatsAppReceipt";
 import { InvoiceModal } from "./Invoice";
 import { OrderStatusModal } from "./OrderStatusModal";
 import { OrderTimeline } from "./OrderTimeline";
@@ -133,6 +134,7 @@ export function OrderDetail() {
               Receipt
             </Button>
           )}
+          {order.channel === "pos" && <WhatsAppReceiptButton order={order} size="md" />}
           <Button
             variant="danger"
             icon={<XCircle className="h-4 w-4" />}

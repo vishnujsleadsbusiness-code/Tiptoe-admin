@@ -63,6 +63,7 @@ import {
 } from "./posUtils";
 import { /* Receipt, */ ReceiptPrintPortal } from "./Receipt";
 import { PaymentSummary, SaleItems } from "./SalePanels";
+import { WhatsAppReceiptButton } from "./WhatsAppReceipt";
 import { VariantPicker } from "./VariantPicker";
 
 /**
@@ -473,7 +474,7 @@ export function PosView() {
               >
                 <X className="h-4 w-4" />
               </Button>
-              <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center sm:gap-1.5">
+              <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center sm:gap-1.5" /* phones: Print + WhatsApp, View full width below */>
                 <Button
                   size="sm"
                   variant="secondary"
@@ -482,12 +483,13 @@ export function PosView() {
                 >
                   Print receipt
                 </Button>
+                <WhatsAppReceiptButton order={lastSale} />
                 <ButtonLink
                   size="sm"
                   variant="secondary"
                   href={`/orders/${lastSale.id}`}
                   icon={<ExternalLink className="h-3.5 w-3.5" />}
-                  className="sm:border-transparent sm:bg-transparent"
+                  className="col-span-2 sm:col-span-1 sm:border-transparent sm:bg-transparent"
                 >
                   View
                 </ButtonLink>
