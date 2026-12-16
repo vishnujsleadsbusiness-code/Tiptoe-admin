@@ -9,13 +9,14 @@ import {
   IndianRupee,
   Link2,
   Info,
+  Plus,
   Save,
   Sparkles,
   Tag,
   Trash2,
   Upload,
   X,
-  SlidersHorizontal,
+  // SlidersHorizontal, // Attributes card removed
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
@@ -35,14 +36,14 @@ import {
   PageHeader,
   Select,
   Switch,
-  Textarea,
+  // Textarea, // Description field removed
 } from "@/components/ui";
-import { COLOR_OPTIONS, GENDERS, KIDS_SIZE_OPTIONS, MATERIALS, SHOE_TYPES, SIZE_OPTIONS } from "@/data/constants";
+import { COLOR_OPTIONS, GENDERS, KIDS_SIZE_OPTIONS, /* MATERIALS, SHOE_TYPES, */ SIZE_OPTIONS } from "@/data/constants"; // MATERIALS, SHOE_TYPES: Attributes card removed
 import { useCurrency } from "@/hooks/useCurrency";
 import { logActivity } from "@/store/actions";
 import { useBrandStore, useCategoryStore, useProductStore } from "@/store/entities";
 import { toast } from "@/store/ui";
-import type { Gender, Model3D, Product } from "@/types";
+import type { ColorOption, Gender, Model3D, Product } from "@/types";
 import { cn } from "@/utils/cn";
 import { formatBytes, sleep, slugify, uid } from "@/utils/helpers";
 import { DEMO_MODEL, ModelPreview } from "./ModelViewer";
@@ -65,15 +66,18 @@ const baseSchema = z
       .regex(/^[A-Za-z0-9-]+$/, "Use letters, numbers and hyphens only"),
     brandId: z.string().min(1, "Select a brand"),
     categoryId: z.string().min(1, "Select a category"),
-    description: z.string().trim().min(30, "Description should be at least 30 characters").max(2000, "Description is too long"),
+    // description: z.string().trim().min(30, "Description should be at least 30 characters").max(2000, "Description is too long"), // Description field removed
+    description: z.string().trim().max(2000, "Description is too long"),
     costPrice: z.number({ error: "Enter the original price" }).positive("Original price must be greater than 0").max(1_000_000, "Price looks too high"),
     price: z.number({ error: "Enter the sale price" }).positive("Price must be greater than 0").max(1_000_000, "Price looks too high"),
     discountPrice: z.number({ error: "Enter a valid amount" }).positive("Discount price must be greater than 0").optional(),
     taxPercent: z.number({ error: "Enter tax percentage" }).min(0, "Tax can't be negative").max(28, "Max GST slab is 28%"),
     lowStockThreshold: z.number({ error: "Enter a threshold" }).int("Whole numbers only").min(0, "Can't be negative").max(1000),
-    material: z.string().min(1, "Select a material"),
+    // material: z.string().min(1, "Select a material"), // Attributes card removed: material is optional
+    material: z.string(),
     gender: z.enum(GENDERS, { error: "Select a gender" }),
-    shoeType: z.string().min(1, "Select a shoe type"),
+    // shoeType: z.string().min(1, "Select a shoe type"), // Attributes card removed: shoe type is optional
+    shoeType: z.string(),
     status: z.enum(["draft", "published"]),
     active: z.boolean(),
     featured: z.boolean(),
@@ -119,6 +123,10 @@ export function ProductForm({ product }: { product?: Product }) {
   const [colors, setColors] = useState<string[]>(product?.colors.map((c) => c.name) ?? ["Black", "White"]);
   const [sizeStock, setSizeStock] = useState<Record<string, number>>(product?.sizeStock ?? {});
   const [colorStock, setColorStock] = useState<Record<string, number>>(product?.colorStock ?? {});
+  /** Colours added on this form (beyond the preset list and colours other products use). */
+  const [customColors, setCustomColors] = useState<ColorOption[]>(product?.colors ?? []);
+  const [newColor, setNewColor] = useState({ name: "", hex: "#2563EB" });
+  const [newColorError, setNewColorError] = useState<string | null>(null);
   const [slugTouched, setSlugTouched] = useState(isEdit);
   const [attempted, setAttempted] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -197,6 +205,32 @@ export function ProductForm({ product }: { product?: Product }) {
   });
 
   /* ----- derived ----- */
+  const colorOptions = useMemo(() => {
+    const seen = new Set<string>();
+    const out: ColorOption[] = [];
+    for (const c of [...COLOR_OPTIONS, ...products.flatMap((p) => p.colors ?? []), ...customColors]) {
+      const k = c.name.trim().toLowerCase();
+      if (!k || seen.has(k)) continue;
+      seen.add(k);
+      out.push(c);
+    }
+    return out;
+  }, [products, customColors]);
+  const addColor = () => {
+    const name = newColor.name.trim().replace(/\s+/g, " ");
+    if (!name) return setNewColorError("Enter a colour name");
+    if (name.length > 24) return setNewColorError("Keep it under 24 characters");
+    const existing = colorOptions.find((c) => c.name.toLowerCase() === name.toLowerCase());
+    if (existing) {
+      if (!colors.includes(existing.name)) setColors((c) => [...c, existing.name]);
+      setNewColorError(`"${existing.name}" is already in the list, so it is selected`);
+      return;
+    }
+    setCustomColors((c) => [...c, { name, hex: newColor.hex.toUpperCase() }]);
+    setColors((c) => [...c, name]);
+    setNewColor((n) => ({ ...n, name: "" }));
+    setNewColorError(null);
+  };
   const sizeOptions = sizeOptionsFor(gender);
   const totalStock = sizes.reduce((a, s) => a + (sizeStock[s] ?? 0), 0);
   const colorTotal = colors.reduce((a, c) => a + (colorStock[c] ?? 0), 0);
@@ -205,7 +239,8 @@ export function ProductForm({ product }: { product?: Product }) {
   const cost = Number.isFinite(costPrice) && costPrice > 0 ? costPrice : 0;
   const profit = selling - cost;
   const margin = selling > 0 && cost > 0 ? (profit / selling) * 100 : 0;
-  const savings = Number.isFinite(price) && price > 0 && discountPrice && discountPrice < price ? ((price - discountPrice) / price) * 100 : 0;
+  // "Customer saves" stat removed:
+  // const savings = Number.isFinite(price) && price > 0 && discountPrice && discountPrice < price ? ((price - discountPrice) / price) * 100 : 0;
 
   const extraErrors = {
     images: images.length === 0 ? "Add at least one product image" : undefined,
@@ -269,7 +304,7 @@ export function ProductForm({ product }: { product?: Product }) {
       thumbnail: thumbnail && images.includes(thumbnail) ? thumbnail : images[0],
       model3d: model,
       sizes: sizeOptions.filter((s) => sizes.includes(s)),
-      colors: COLOR_OPTIONS.filter((c) => colors.includes(c.name)),
+      colors: colorOptions.filter((c) => colors.includes(c.name)), // was COLOR_OPTIONS.filter(...): custom colours are kept too
       sizeStock: sizeMap,
       colorStock: colorMap,
       stock: Object.values(sizeMap).reduce((a, b) => a + b, 0),
@@ -387,6 +422,24 @@ export function ProductForm({ product }: { product?: Product }) {
                   {...register("categoryId")}
                 />
               </Field>
+              {/* Gender: moved here from the removed Attributes card (it sets the size list: UK or Kids). */}
+              <Field label="Gender" htmlFor="gender" error={errors.gender?.message} required>
+                <Select
+                  id="gender"
+                  error={!!errors.gender}
+                  options={GENDERS.map((g) => ({ label: g, value: g }))}
+                  {...register("gender", {
+                    onChange: (e) => {
+                      const next = sizeOptionsFor(e.target.value as Gender);
+                      setSizes((cur) => {
+                        const kept = cur.filter((s) => next.includes(s));
+                        return kept.length ? kept : next.slice(0, Math.min(6, next.length));
+                      });
+                    },
+                  })}
+                />
+              </Field>
+              {/* Description removed (not needed). New products save an empty description; editing keeps any old one.
               <Field label="Description" htmlFor="description" error={errors.description?.message} required className="sm:col-span-2">
                 <Textarea
                   id="description"
@@ -396,6 +449,7 @@ export function ProductForm({ product }: { product?: Product }) {
                   {...register("description")}
                 />
               </Field>
+              */}
             </CardBody>
           </Card>
 
@@ -403,13 +457,14 @@ export function ProductForm({ product }: { product?: Product }) {
           <Card>
             <CardHeader icon={<IndianRupee />} title="Pricing" description="All prices in INR (₹). GST is added at the POS. The original price is private: it is only used for profit." />
             <CardBody>
-              <div className="grid gap-5 sm:grid-cols-3" /* was sm:grid-cols-2 xl:grid-cols-4 with the GST dropdown */>
+              <div className="grid gap-5 sm:grid-cols-2" /* was sm:grid-cols-3 with Discount price (and sm:grid-cols-2 xl:grid-cols-4 with the GST dropdown) */>
                 <Field label="Original price" htmlFor="costPrice" error={errors.costPrice?.message} hint="What you paid per pair" required>
                   <Input id="costPrice" type="number" min={0} step="1" prefix="₹" placeholder="0" error={!!errors.costPrice} {...register("costPrice", { valueAsNumber: true })} />
                 </Field>
                 <Field label="Sale price" htmlFor="price" error={errors.price?.message} hint="MRP shown to customers" required>
                   <Input id="price" type="number" min={0} step="1" prefix="₹" placeholder="0" error={!!errors.price} {...register("price", { valueAsNumber: true })} />
                 </Field>
+                {/* Discount price removed (not needed). New products have no discount; the sale price is the selling price.
                 <Field label="Discount price" htmlFor="discountPrice" error={errors.discountPrice?.message} hint="Leave empty for no discount">
                   <Input
                     id="discountPrice"
@@ -422,6 +477,7 @@ export function ProductForm({ product }: { product?: Product }) {
                     {...register("discountPrice", { setValueAs: (v) => (v === "" || v === null || v === undefined ? undefined : Number(v)) })}
                   />
                 </Field>
+                */}
                 {/* GST is picked on the POS payment summary, so products have no GST dropdown; new products save 0%.
                 <Field label="Tax (GST %)" htmlFor="taxPercent" error={errors.taxPercent?.message} required>
                   <Select id="taxPercent" error={!!errors.taxPercent} {...register("taxPercent", { valueAsNumber: true })}>
@@ -435,12 +491,12 @@ export function ProductForm({ product }: { product?: Product }) {
                 */}
               </div>
               {/* Was 5 stats (xl:grid-cols-5) including Tax and Final price incl. tax. */}
-              <div className="mt-5 grid grid-cols-2 gap-3 rounded-xl border border-line bg-bg/40 p-4 sm:grid-cols-3 [&>*:last-child]:col-span-2 sm:[&>*:last-child]:col-span-1">
+              <div className="mt-5 grid grid-cols-2 gap-3 rounded-xl border border-line bg-bg/40 p-4" /* was sm:grid-cols-3 with Customer saves */>
                 <PriceStat label="Selling price" value={fmt(selling)} />
                 <PriceStat label="Profit per pair" value={cost ? `${fmt(profit)} · ${margin.toFixed(0)}%` : "—"} tone={cost ? (profit < 0 ? "danger" : "success") : undefined} />
                 {/* <PriceStat label={`Tax (${Number.isFinite(taxPercent) ? taxPercent : 0}%)`} value={fmt(taxAmount, { decimals: 2 })} /> */}
                 {/* <PriceStat label="Final price incl. tax" value={fmt(selling + taxAmount, { decimals: 2 })} accent /> */}
-                <PriceStat label="Customer saves" value={savings ? `${savings.toFixed(0)}%` : "—"} />
+                {/* <PriceStat label="Customer saves" value={savings ? `${savings.toFixed(0)}%` : "—"} /> */}
               </div>
             </CardBody>
           </Card>
@@ -583,7 +639,7 @@ export function ProductForm({ product }: { product?: Product }) {
               {sizes.length > 0 && (
                 <div>
                   <p className="mb-2 text-xs font-medium tracking-wide text-muted">Size-wise stock</p>
-                  <div className="grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-7">
+                  <div className="grid grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-2" /* was grid-cols-3 sm:grid-cols-5 lg:grid-cols-7 (only 2 digits showed on small laptops) */>
                     {sizeOptions
                       .filter((s) => sizes.includes(s))
                       .map((s) => (
@@ -594,7 +650,42 @@ export function ProductForm({ product }: { product?: Product }) {
               )}
 
               <Field label="Available colors" error={showExtra ? extraErrors.colors : undefined} required>
-                <ChipSelect options={COLOR_OPTIONS.map((c) => ({ label: c.name, value: c.name, color: c.hex }))} value={colors} onChange={setColors} />
+                <ChipSelect options={colorOptions.map((c) => ({ label: c.name, value: c.name, color: c.hex }))} value={colors} onChange={setColors} />
+                {/* Add your own colour: name + colour picker */}
+                <div className="mt-3 flex flex-wrap items-start gap-2">
+                  <label className="flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-line bg-bg/40 px-2" title="Pick the colour">
+                    <input
+                      type="color"
+                      value={newColor.hex}
+                      onChange={(e) => setNewColor((n) => ({ ...n, hex: e.target.value }))}
+                      className="h-6 w-6 cursor-pointer rounded border-0 bg-transparent p-0"
+                      aria-label="New colour shade"
+                    />
+                  </label>
+                  <div className="min-w-0 flex-1 sm:max-w-56">
+                    <Input
+                      value={newColor.name}
+                      onChange={(e) => {
+                        setNewColor((n) => ({ ...n, name: e.target.value }));
+                        setNewColorError(null);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          addColor();
+                        }
+                      }}
+                      placeholder="New colour, e.g. Olive"
+                      aria-label="New colour name"
+                      className="h-9"
+                      error={!!newColorError && !newColorError.includes("selected")}
+                    />
+                  </div>
+                  <Button type="button" variant="secondary" size="sm" className="h-9" icon={<Plus className="h-3.5 w-3.5" />} onClick={addColor}>
+                    Add colour
+                  </Button>
+                  {newColorError && <p className={cn("basis-full text-xs", newColorError.includes("selected") ? "text-muted" : "text-danger")}>{newColorError}</p>}
+                </div>
               </Field>
               {colors.length > 0 && (
                 <div>
@@ -606,8 +697,8 @@ export function ProductForm({ product }: { product?: Product }) {
                       </p>
                     )}
                   </div>
-                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                    {COLOR_OPTIONS.filter((c) => colors.includes(c.name)).map((c) => (
+                  <div className="grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-2" /* was grid-cols-2 sm:grid-cols-4 (inputs too narrow on small laptops) */>
+                    {colorOptions.filter((c) => colors.includes(c.name)).map((c) => (
                       <StockInput key={c.name} label={c.name} swatch={c.hex} value={colorStock[c.name] ?? 0} onChange={(n) => setColorStock((m) => ({ ...m, [c.name]: n }))} />
                     ))}
                   </div>
@@ -635,8 +726,10 @@ export function ProductForm({ product }: { product?: Product }) {
               <p className="text-xs text-subtle">{skuValue || "No SKU"}</p>
               <div className="flex items-baseline gap-2 pt-1">
                 <span className="text-lg font-semibold text-fg">{fmt(selling)}</span>
+                {/* Discount removed, so no struck-through price or "% off" in the preview.
                 {savings > 0 && <span className="text-xs text-subtle line-through">{fmt(price)}</span>}
                 {savings > 0 && <span className="text-xs font-medium text-accent">{savings.toFixed(0)}% off</span>}
+                */}
               </div>
             </CardBody>
           </Card>
@@ -665,6 +758,7 @@ export function ProductForm({ product }: { product?: Product }) {
           </Card>
           */}
 
+          {/* Attributes card removed: only Gender is kept, moved under Category in Basic information.
           <Card>
             <CardHeader icon={<SlidersHorizontal />} title="Attributes" description="Used for storefront filters." />
             <CardBody className="space-y-4">
@@ -692,6 +786,7 @@ export function ProductForm({ product }: { product?: Product }) {
               </Field>
             </CardBody>
           </Card>
+          */}
         </div>
       </div>
 
@@ -732,13 +827,14 @@ function StockInput({ label, value, onChange, swatch }: { label: string; value: 
   return (
     <label className="flex items-center gap-2 rounded-xl border border-line bg-bg/40 px-2.5 py-1.5 focus-within:border-accent/50">
       {swatch && <span className="h-3 w-3 shrink-0 rounded-full border border-white/20" style={{ background: swatch }} />}
-      <span className="min-w-6 text-xs font-medium text-muted">{label}</span>
+      <span className="min-w-6 max-w-[55%] truncate text-xs font-medium text-muted" title={label}>{label}</span>
       <input
         type="number"
         min={0}
         value={value}
         onChange={(e) => onChange(Math.max(0, Math.floor(Number(e.target.value) || 0)))}
-        className="h-7 w-full min-w-0 bg-transparent text-right text-sm tabular-nums text-fg focus:outline-none"
+        // Spinner arrows hidden so the number has the full width (was cut to 2 digits on small laptops).
+        className="h-7 w-full min-w-[5ch] flex-1 bg-transparent text-right text-sm tabular-nums text-fg [appearance:textfield] focus:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
         aria-label={`Stock for ${label}`}
       />
     </label>

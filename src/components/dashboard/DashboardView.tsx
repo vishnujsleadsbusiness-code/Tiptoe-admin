@@ -135,7 +135,7 @@ export function DashboardView() {
             <StatCard index={2} label="Today's profit" value={fmt(kpi.todayProfit)} icon={<TrendingUp />} tone="success" hint={`${kpi.todayMargin.toFixed(1)}% margin · before GST`} href="/reports?tab=profit" />
           </div>
           <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-            <StatCard index={0} highlight label="Total Sales" value={fmt(kpi.revenue)} icon={<IndianRupee />} delta={kpi.revenueDelta} hint="last 30 days vs prior" href="/reports?tab=sales" />
+            <StatCard index={0} /* highlight: removed so it looks like the other cards */ label="Total Sales" value={fmt(kpi.revenue)} icon={<IndianRupee />} delta={kpi.revenueDelta} hint="last 30 days vs prior" href="/reports?tab=sales" />
             <StatCard index={1} label="Total Profit" value={fmt(kpi.profit)} icon={<PiggyBank />} tone="success" delta={kpi.profitDelta} hint={`${kpi.margin.toFixed(1)}% margin · 30 days vs prior`} href="/reports?tab=profit" />
             <StatCard index={2} label="Total Orders" value={formatNumber(kpi.orders)} icon={<ShoppingBag />} tone="info" delta={kpi.ordersDelta} hint="last 30 days vs prior" href="/reports?tab=orders" />
             <StatCard index={3} label="Total Products" value={formatNumber(kpi.products)} icon={<Package />} tone="violet" hint={`${kpi.activeProducts} live on storefront`} href="/products" />

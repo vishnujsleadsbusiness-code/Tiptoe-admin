@@ -222,14 +222,17 @@ export function ProductDetail() {
                 <InfoItem label="Brand" value={brand?.name ?? "—"} />
                 <InfoItem label="Category" value={category?.name ?? "—"} />
                 <InfoItem label="Gender" value={product.gender} />
+                {/* Attributes removed from the product form: shoe type and material are no longer asked.
                 <InfoItem label="Shoe type" value={product.shoeType} />
                 <InfoItem label="Material" value={product.material} />
+                */}
                 <InfoItem label="Slug" value={<span className="font-mono text-xs">/{product.slug}</span>} />
                 <InfoItem label="Created" value={formatDate(product.createdAt)} />
                 <InfoItem label="Updated" value={product.updatedAt ? timeAgo(product.updatedAt) : "—"} />
                 <InfoItem label="Rating" value={<Rating value={product.rating} showValue />} />
               </dl>
-              <p className="mt-5 border-t border-line pt-4 text-sm leading-relaxed text-muted">{product.description}</p>
+              {/* Only when there is one: the product form no longer asks for a description. */}
+              {product.description && <p className="mt-5 border-t border-line pt-4 text-sm leading-relaxed text-muted">{product.description}</p>}
             </CardBody>
           </Card>
 

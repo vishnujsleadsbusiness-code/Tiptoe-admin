@@ -4,7 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useMemo, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
-import { Button, Field, ImageUpload, Input, Switch, Textarea } from "@/components/ui";
+import { Button, Field, ImageUpload, Input, Switch /* , Textarea */ } from "@/components/ui"; // Textarea: description field removed
 import { logActivity } from "@/store/actions";
 import { useCategoryStore } from "@/store/entities";
 import { toast } from "@/store/ui";
@@ -37,8 +37,10 @@ export function CategoryForm({ initial, onDone }: CategoryFormProps) {
         .min(2, "Slug is required")
         .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Use lowercase letters, numbers and hyphens only")
         .refine((v) => !others.some((c) => c.slug === v), "This slug is already in use"),
-      description: z.string().trim().min(10, "Description must be at least 10 characters").max(240, "Keep it under 240 characters"),
-      image: z.string().min(1, "Please upload a category image"),
+      // description: z.string().trim().min(10, "Description must be at least 10 characters").max(240, "Keep it under 240 characters"), // description field removed
+      description: z.string().trim().max(240, "Keep it under 240 characters"),
+      // image: z.string().min(1, "Please upload a category image"), // image is optional now
+      image: z.string(),
       active: z.boolean(),
     });
   }, [categories, initial?.id]);
@@ -78,7 +80,7 @@ export function CategoryForm({ initial, onDone }: CategoryFormProps) {
   return (
     <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-5">
       <div className="grid gap-5 sm:grid-cols-[180px_1fr]">
-        <Field label="Image" error={errors.image?.message} required>
+        <Field label="Image" error={errors.image?.message} hint="Optional" /* was required */>
           <Controller
             control={control}
             name="image"
@@ -111,9 +113,11 @@ export function CategoryForm({ initial, onDone }: CategoryFormProps) {
           </Field>
         </div>
       </div>
+      {/* Description field removed (not needed).
       <Field label="Description" htmlFor="cat-desc" error={errors.description?.message} required>
         <Textarea id="cat-desc" rows={3} placeholder="Short description shown on the category page" error={!!errors.description} {...register("description")} />
       </Field>
+      */}
       <div className="rounded-xl border border-line bg-bg/40 p-4">
         <Controller
           control={control}

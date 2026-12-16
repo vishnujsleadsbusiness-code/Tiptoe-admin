@@ -99,7 +99,7 @@ export function BrandsView() {
       sortValue: (b) => b.name,
       cell: (b) => (
         <div className="flex items-center gap-3">
-          <Img src={b.logo} alt={`${b.name} logo`} className="h-11 w-11 shrink-0 rounded-xl border border-line" />
+          <Img src={b.logo} alt={`${b.name} logo`} fit="contain" /* was cover (cropped) */ className="h-11 w-11 shrink-0 rounded-xl border border-line bg-white p-0.5" />
           <div className="min-w-0">
             <p className="truncate font-medium text-fg">{b.name}</p>
             <p className="truncate font-mono text-xs text-subtle">/{b.slug}</p>
@@ -107,12 +107,14 @@ export function BrandsView() {
         </div>
       ),
     },
+    /* Description column hidden: the brand form no longer asks for a description.
     {
       key: "description",
       header: "Description",
       hideBelow: "3xl",
       cell: (b) => <p className="line-clamp-2 max-w-xs text-xs text-muted">{b.description}</p>,
     },
+    */
     { key: "country", header: "Country", hideBelow: "2xl", sortValue: (b) => b.country ?? "", cell: (b) => <span className="text-sm text-muted">{b.country || "—"}</span> },
     {
       key: "products",

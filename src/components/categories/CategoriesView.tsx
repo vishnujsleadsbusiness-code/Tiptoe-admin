@@ -131,7 +131,7 @@ export function CategoriesView() {
       sortValue: (c) => c.name,
       cell: (c) => (
         <div className="flex items-center gap-3">
-          <Img src={c.image} alt={c.name} className="h-11 w-11 shrink-0 rounded-xl border border-line" />
+          <Img src={c.image} alt={c.name} fit="contain" /* was cover (cropped) */ className="h-11 w-11 shrink-0 rounded-xl border border-line bg-white p-0.5" />
           <div className="min-w-0">
             <p className="truncate font-medium text-fg">{c.name}</p>
             <p className="truncate font-mono text-xs text-subtle">/{c.slug}</p>
@@ -139,11 +139,13 @@ export function CategoriesView() {
         </div>
       ),
     },
+    /* Description column hidden: the category form no longer asks for a description.
     {
       key: "description",
       header: "Description",
       cell: (c) => <p className="line-clamp-2 max-w-sm text-xs text-muted">{c.description}</p>,
     },
+    */
     {
       key: "products",
       header: "Products",
@@ -174,7 +176,7 @@ export function CategoriesView() {
     <div>
       <PageHeader
         title="Categories"
-        description={`${categories.length} categories · ${activeCount} active`}
+        description={`${categories.length} ${categories.length === 1 ? "category" : "categories"} · ${activeCount} active`}
         actions={
           <Button icon={<Plus className="h-4 w-4" />} onClick={openCreate}>
             Add Category
@@ -322,7 +324,7 @@ export function CategoriesView() {
               )}
             >
               <div className="relative aspect-[16/10] overflow-hidden">
-                <Img src={c.image} alt={c.name} className="h-full w-full transition-transform duration-500 group-hover:scale-105" />
+                <Img src={c.image} alt={c.name} fit="contain" /* was cover (cropped) */ className="h-full w-full bg-white transition-transform duration-500 group-hover:scale-105" />
                 <div className="absolute inset-0 bg-gradient-to-t from-card via-card/10 to-transparent" />
                 <div className="absolute left-3 top-3">
                   <StatusBadge status={c.active ? "active" : "inactive"} className="backdrop-blur" />
@@ -335,9 +337,11 @@ export function CategoriesView() {
                     <h3 className="truncate font-semibold text-fg">{c.name}</h3>
                     <p className="truncate font-mono text-xs text-subtle">/{c.slug}</p>
                   </div>
-                  <Badge tone="accent">{counts[c.id] ?? 0} products</Badge>
+                  <Badge tone="accent">{counts[c.id] ?? 0} {(counts[c.id] ?? 0) === 1 ? "product" : "products"}</Badge>
                 </div>
+                {/* Description removed from the card (the form no longer asks for one).
                 <p className="mt-2 line-clamp-2 min-h-8 text-xs leading-relaxed text-muted">{c.description}</p>
+                */}
                 <div className="mt-4 flex items-center justify-between border-t border-line pt-3">
                   <Switch size="sm" checked={c.active} onChange={() => toggleActive(c)} label={<span className="text-xs text-muted">Visible</span>} />
                   <Button variant="ghost" size="sm" icon={<Pencil className="h-3.5 w-3.5" />} onClick={() => openEdit(c)}>

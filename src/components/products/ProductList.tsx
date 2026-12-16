@@ -81,12 +81,13 @@ export function ProductList() {
         sortValue: (p) => p.name,
         cell: (p) => (
           <Link href={`/products/${p.id}`} className="group flex min-w-48 items-center gap-3" onClick={(e) => e.stopPropagation()}>
-            <Img src={p.thumbnail} alt={p.name} className="h-11 w-11 shrink-0 rounded-xl border border-line" />
+            <Img src={p.thumbnail} alt={p.name} fit="contain" /* was cover (cropped) */ className="h-11 w-11 shrink-0 rounded-xl border border-line bg-white p-0.5" />
             <span className="min-w-0">
               <span className="block truncate font-medium text-fg transition-colors group-hover:text-accent">{p.name}</span>
               <span className="flex items-center gap-1.5 text-xs text-subtle">
                 <span className="font-mono 3xl:hidden">{p.sku} ·</span>
-                {p.gender} · {p.shoeType}
+                {p.gender}
+                {p.shoeType ? ` · ${p.shoeType}` : "" /* was: {p.gender} · {p.shoeType} (shoe type is no longer asked) */}
                 {p.featured && <span className="text-accent">· Featured</span>}
               </span>
             </span>

@@ -5,7 +5,7 @@ import { Globe } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
-import { Button, Field, ImageUpload, Input, Select, Switch, Textarea } from "@/components/ui";
+import { Button, Field, ImageUpload, Input, Select, Switch /* , Textarea */ } from "@/components/ui"; // Textarea: description field removed
 import { optionalUrl } from "@/lib/validation";
 import { logActivity } from "@/store/actions";
 import { useBrandStore } from "@/store/entities";
@@ -41,8 +41,10 @@ export function BrandForm({ initial, onDone }: BrandFormProps) {
         .min(2, "Slug is required")
         .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Use lowercase letters, numbers and hyphens only")
         .refine((v) => !others.some((b) => b.slug === v), "This slug is already in use"),
-      description: z.string().trim().min(10, "Description must be at least 10 characters").max(240, "Keep it under 240 characters"),
-      logo: z.string().min(1, "Please upload a brand logo"),
+      // description: z.string().trim().min(10, "Description must be at least 10 characters").max(240, "Keep it under 240 characters"), // description field removed
+      description: z.string().trim().max(240, "Keep it under 240 characters"),
+      // logo: z.string().min(1, "Please upload a brand logo"), // logo is optional now
+      logo: z.string(),
       website: optionalUrl,
       country: z.string().min(1, "Select a country"),
       active: z.boolean(),
@@ -86,7 +88,7 @@ export function BrandForm({ initial, onDone }: BrandFormProps) {
   return (
     <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-5">
       <div className="grid gap-5 sm:grid-cols-[160px_1fr]">
-        <Field label="Logo" error={errors.logo?.message} required>
+        <Field label="Logo" error={errors.logo?.message} hint="Optional" /* was required */>
           <Controller
             control={control}
             name="logo"
@@ -113,9 +115,11 @@ export function BrandForm({ initial, onDone }: BrandFormProps) {
           </Field>
         </div>
       </div>
+      {/* Description field removed (not needed).
       <Field label="Description" htmlFor="brand-desc" error={errors.description?.message} required>
         <Textarea id="brand-desc" rows={3} placeholder="What makes this brand special?" error={!!errors.description} {...register("description")} />
       </Field>
+      */}
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Website" htmlFor="brand-web" error={errors.website?.message} hint="Optional">
           <Input id="brand-web" placeholder="https://brand.com" leftIcon={<Globe />} error={!!errors.website} {...register("website")} />
