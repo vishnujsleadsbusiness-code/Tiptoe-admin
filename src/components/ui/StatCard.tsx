@@ -29,6 +29,7 @@ interface StatCardProps {
   highlight?: boolean;
 }
 
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- highlight is kept for restoring the tinted style
 export function StatCard({ label, value, icon, tone = "accent", delta, hint, href, index = 0, highlight }: StatCardProps) {
   const content = (
     <motion.div
@@ -37,9 +38,9 @@ export function StatCard({ label, value, icon, tone = "accent", delta, hint, hre
       transition={{ delay: index * 0.04, duration: 0.35, ease: "easeOut" }}
       className={cn(
         "group relative h-full overflow-hidden rounded-2xl border p-3.5 transition-all duration-300 sm:p-5",
-        highlight
-          ? "border-accent/30 bg-[radial-gradient(120%_120%_at_100%_0%,rgba(198,255,0,0.16),transparent_55%),var(--color-card)]"
-          : "border-line bg-card hover:border-line/80",
+        // The highlight style (lime-tinted card) is switched off so every card looks the same (plain white card).
+        // To restore it: highlight ? "border-accent/30 bg-[radial-gradient(120%_120%_at_100%_0%,rgba(198,255,0,0.16),transparent_55%),var(--color-card)]" : "border-line bg-card hover:border-line/80",
+        "border-line bg-card hover:border-line/80",
         href && "hover:-translate-y-0.5 hover:border-accent/30",
       )}
     >

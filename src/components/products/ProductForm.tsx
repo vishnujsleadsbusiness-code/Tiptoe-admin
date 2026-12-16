@@ -126,6 +126,8 @@ export function ProductForm({ product }: { product?: Product }) {
   /** Colours added on this form (beyond the preset list and colours other products use). */
   const [customColors, setCustomColors] = useState<ColorOption[]>(product?.colors ?? []);
   const [newColor, setNewColor] = useState({ name: "", hex: "#2563EB" });
+  /** What is typed in the hex box (may be half-typed); the swatch follows it once it is a valid code. */
+  const [hexText, setHexText] = useState("#2563EB");
   const [newColorError, setNewColorError] = useState<string | null>(null);
   const [slugTouched, setSlugTouched] = useState(isEdit);
   const [attempted, setAttempted] = useState(false);
@@ -651,17 +653,45 @@ export function ProductForm({ product }: { product?: Product }) {
 
               <Field label="Available colors" error={showExtra ? extraErrors.colors : undefined} required>
                 <ChipSelect options={colorOptions.map((c) => ({ label: c.name, value: c.name, color: c.hex }))} value={colors} onChange={setColors} />
-                {/* Add your own colour: name + colour picker */}
+                {/* Add your own colour: colour swatch (click = colour picker dialog) + hex code + name */}
                 <div className="mt-3 flex flex-wrap items-start gap-2">
+                  {/* Was a small swatch only:
                   <label className="flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-line bg-bg/40 px-2" title="Pick the colour">
-                    <input
-                      type="color"
-                      value={newColor.hex}
-                      onChange={(e) => setNewColor((n) => ({ ...n, hex: e.target.value }))}
-                      className="h-6 w-6 cursor-pointer rounded border-0 bg-transparent p-0"
-                      aria-label="New colour shade"
-                    />
+                    <input type="color" value={newColor.hex} onChange={(e) => setNewColor((n) => ({ ...n, hex: e.target.value }))} className="h-6 w-6 cursor-pointer rounded border-0 bg-transparent p-0" aria-label="New colour shade" />
                   </label>
+                  */}
+                  <div className="flex h-9 items-center gap-2 rounded-lg border border-line bg-bg/40 pl-1 pr-2 focus-within:border-accent/50">
+                    <label className="relative h-7 w-9 shrink-0 cursor-pointer overflow-hidden rounded-md border border-line" style={{ background: newColor.hex }} title="Click to open the colour picker">
+                      <input
+                        type="color"
+                        value={newColor.hex}
+                        onChange={(e) => {
+                          const hex = e.target.value.toUpperCase();
+                          setNewColor((n) => ({ ...n, hex }));
+                          setHexText(hex);
+                        }}
+                        className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                        aria-label="New colour shade"
+                      />
+                    </label>
+                    <input
+                      value={hexText}
+                      onChange={(e) => {
+                        let v = e.target.value.trim().toUpperCase();
+                        if (v && !v.startsWith("#")) v = `#${v}`;
+                        v = v.slice(0, 7);
+                        setHexText(v);
+                        if (/^#[0-9A-F]{6}$/.test(v)) setNewColor((n) => ({ ...n, hex: v }));
+                        else if (/^#[0-9A-F]{3}$/.test(v)) setNewColor((n) => ({ ...n, hex: `#${v[1]}${v[1]}${v[2]}${v[2]}${v[3]}${v[3]}` }));
+                      }}
+                      onBlur={() => setHexText(newColor.hex)}
+                      spellCheck={false}
+                      maxLength={7}
+                      placeholder="#000000"
+                      aria-label="New colour code"
+                      className="h-7 w-[5.5rem] bg-transparent font-mono text-sm uppercase text-fg focus:outline-none"
+                    />
+                  </div>
                   <div className="min-w-0 flex-1 sm:max-w-56">
                     <Input
                       value={newColor.name}
