@@ -29,6 +29,7 @@ import {
   CardBody,
   CardHeader,
   ChipSelect,
+  ColorPicker,
   Field,
   Img,
   Input,
@@ -661,19 +662,21 @@ export function ProductForm({ product }: { product?: Product }) {
                   </label>
                   */}
                   <div className="flex h-9 items-center gap-2 rounded-lg border border-line bg-bg/40 pl-1 pr-2 focus-within:border-accent/50">
+                    {/* Was the browser's own colour input (looks different / does not open the same way on phones):
                     <label className="relative h-7 w-9 shrink-0 cursor-pointer overflow-hidden rounded-md border border-line" style={{ background: newColor.hex }} title="Click to open the colour picker">
-                      <input
-                        type="color"
-                        value={newColor.hex}
-                        onChange={(e) => {
-                          const hex = e.target.value.toUpperCase();
-                          setNewColor((n) => ({ ...n, hex }));
-                          setHexText(hex);
-                        }}
-                        className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-                        aria-label="New colour shade"
-                      />
+                      <input type="color" value={newColor.hex} onChange={(e) => { const hex = e.target.value.toUpperCase(); setNewColor((n) => ({ ...n, hex })); setHexText(hex); }} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" aria-label="New colour shade" />
                     </label>
+                    */}
+                    {/* Same picker on computers and phones: colour square, hue strip, hex code, eyedropper */}
+                    <ColorPicker
+                      value={newColor.hex}
+                      label="New colour shade"
+                      onChange={(hex) => {
+                        setNewColor((n) => ({ ...n, hex }));
+                        setHexText(hex);
+                      }}
+                      className="shrink-0"
+                    />
                     <input
                       value={hexText}
                       onChange={(e) => {
@@ -692,7 +695,7 @@ export function ProductForm({ product }: { product?: Product }) {
                       className="h-7 w-[5.5rem] bg-transparent font-mono text-sm uppercase text-fg focus:outline-none"
                     />
                   </div>
-                  <div className="min-w-0 flex-1 sm:max-w-56">
+                  <div className="min-w-0 flex-1 basis-40 sm:max-w-56" /* basis-40: wraps to its own line on phones instead of being squeezed */>
                     <Input
                       value={newColor.name}
                       onChange={(e) => {

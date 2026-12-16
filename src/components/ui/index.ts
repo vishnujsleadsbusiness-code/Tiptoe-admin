@@ -14,3 +14,4 @@ export * from "./DataTable";
 export * from "./chart";
 export { Toaster } from "./Toaster";
 export * from "./Barcode";
+export * from "./ColorPicker";
