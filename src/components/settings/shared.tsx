@@ -55,7 +55,7 @@ export function FormActions({ dirty, saving, onReset, saveLabel = "Save changes"
             <span className="h-1.5 w-1.5 rounded-full bg-warning" /> Unsaved changes
           </span>
         ) : (
-          "All changes saved to this browser"
+          "All changes saved" /* was "All changes saved to this browser" */
         )}
       </p>
       <div className="flex gap-2">

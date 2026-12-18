@@ -116,8 +116,8 @@ export function StockAdjustForm({ target, onDone }: StockAdjustFormProps) {
     setValue("variantKey", first ?? "", { shouldValidate: false });
   };
 
-  const onSubmit = (v: Values) => {
-    const res = adjustStock({ ...v, reason: v.reason.trim() });
+  const onSubmit = async (v: Values) => {
+    const res = await adjustStock({ ...v, reason: v.reason.trim() });
     if (!res.ok) {
       toast.error("Adjustment failed", res.error);
       return;

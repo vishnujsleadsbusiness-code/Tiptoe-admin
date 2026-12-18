@@ -622,8 +622,8 @@ function StatusPanel({ order }: { order: Order }) {
       return;
     }
     setBusy(true);
-    await new Promise((r) => setTimeout(r, 400));
-    const ok = updateOrderStatus(order.id, status, note);
+    // await new Promise((r) => setTimeout(r, 400)); // was a pretend delay; the server answers now
+    const ok = await updateOrderStatus(order.id, status, note);
     setBusy(false);
     if (ok) toast.success("Status updated", `${order.number} → ${status}`);
   };

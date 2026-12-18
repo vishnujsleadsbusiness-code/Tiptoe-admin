@@ -40,10 +40,13 @@ function CollectBody({ customer, onDone }: { customer: Customer; onDone: () => v
   const error = !amount.trim() || !Number.isFinite(value) || value <= 0 ? "Enter an amount above zero" : value > balance.amount + 0.001 ? `Only ${fmt(balance.amount)} is pending` : undefined;
   const after = Math.max(0, balance.amount - (Number.isFinite(value) ? value : 0));
 
-  const submit = (e: React.FormEvent) => {
+  const [saving, setSaving] = useState(false);
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (error) return;
-    const res = collectBalance(customer.id, value, method, reference);
+    if (error || saving) return;
+    setSaving(true);
+    const res = await collectBalance(customer.id, value, method, reference);
+    setSaving(false);
     if (!res.ok) {
       toast.error("Payment not saved", res.error);
       return;

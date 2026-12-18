@@ -12,7 +12,7 @@ import { logActivity } from "@/store/actions";
 import { useAuthStore } from "@/store/auth";
 import { toast } from "@/store/ui";
 import { cn } from "@/utils/cn";
-import { sleep } from "@/utils/helpers";
+// import { sleep } from "@/utils/helpers"; // no pretend delays now: the server answers
 import { AuthLayout } from "./AuthLayout";
 
 export function PasswordStrength({ value }: { value: string }) {
@@ -52,8 +52,8 @@ export function ResetPasswordForm() {
   const passwordValue = useWatch({ control, name: "password" });
 
   const onSubmit = async (v: ResetValues) => {
-    await sleep(700);
-    const res = resetPassword(v.token.trim().toUpperCase(), v.password);
+    // await sleep(700); // was a pretend delay; the server answers now
+    const res = await resetPassword(v.token.trim().toUpperCase(), v.password);
     if (!res.ok) {
       setError("token", { message: res.error });
       return;

@@ -42,9 +42,9 @@ function CancelForm({ order, onDone }: { order: Order; onDone: () => void }) {
       return;
     }
     setBusy(true);
-    await new Promise((r) => setTimeout(r, 500));
+    // await new Promise((r) => setTimeout(r, 500)); // was a pretend delay; the server answers now
     const note = reason === "Other" ? details.trim() : details.trim() ? `${reason}: ${details.trim()}` : reason;
-    const ok = updateOrderStatus(order.id, "Cancelled", note);
+    const ok = await updateOrderStatus(order.id, "Cancelled", note);
     setBusy(false);
     if (ok) {
       toast.success("Order cancelled", `${order.number} was cancelled and items restocked.`);

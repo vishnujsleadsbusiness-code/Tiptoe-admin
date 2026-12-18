@@ -10,7 +10,7 @@ import { changePasswordSchema, type ChangePasswordValues } from "@/lib/validatio
 import { logActivity } from "@/store/actions";
 import { useAuthStore } from "@/store/auth";
 import { toast } from "@/store/ui";
-import { sleep } from "@/utils/helpers";
+// import { sleep } from "@/utils/helpers"; // no pretend delays now: the server answers
 import { SectionCard } from "./shared";
 
 export function PasswordSection() {
@@ -30,8 +30,8 @@ export function PasswordSection() {
   const password = useWatch({ control, name: "password" });
 
   const onSubmit = async (values: ChangePasswordValues) => {
-    await sleep(600);
-    const res = changePassword(values.current, values.password);
+    // await sleep(600); // was a pretend delay; the server answers now
+    const res = await changePassword(values.current, values.password);
     if (!res.ok) {
       setError("current", { message: res.error ?? "Current password is incorrect." });
       return;
@@ -87,7 +87,8 @@ export function PasswordSection() {
               </li>
             ))}
           </ul>
-          <p className="mt-4 text-[11px] leading-relaxed text-subtle">Demo only: the password is stored in this browser&apos;s LocalStorage.</p>
+          <p className="mt-4 text-[11px] leading-relaxed text-subtle">The password is checked and stored (encrypted) on the server.</p>
+          {/* was: Demo only: the password is stored in this browser&apos;s LocalStorage. */}
         </div>
       </div>
     </SectionCard>

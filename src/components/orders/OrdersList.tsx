@@ -208,12 +208,13 @@ export function OrdersList() {
     [fmt, router],
   );
 
-  const bulkUpdate = (ids: string[], status: OrderStatus, clear: () => void) => {
+  const bulkUpdate = async (ids: string[], status: OrderStatus, clear: () => void) => {
     let updated = 0;
-    ids.forEach((id) => {
+    // One at a time, so each order's stock change is saved in order.
+    for (const id of ids) {
       const o = orders.find((x) => x.id === id);
-      if (o && canTransition(o.status, status) && updateOrderStatus(id, status)) updated++;
-    });
+      if (o && canTransition(o.status, status) && (await updateOrderStatus(id, status))) updated++;
+    }
     const skipped = ids.length - updated;
     if (updated) toast.success(`${updated} order${updated > 1 ? "s" : ""} marked ${status}`, skipped ? `${skipped} skipped (status change not allowed)` : undefined);
     else toast.warning("No orders updated", `None of the selected orders can move to ${status}.`);

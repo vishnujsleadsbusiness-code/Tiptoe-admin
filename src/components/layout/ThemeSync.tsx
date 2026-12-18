@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect } from "react";
-import { applyLightDefault, clearSampleData, persistSeedData, upgradeCostPrices, upgradeLegacyPhotos, upgradeRemoveDrafts } from "@/store/actions";
-import { usePosStore } from "@/components/pos/posStore";
+import { applyLightDefault } from "@/store/actions";
+// import { applyLightDefault, clearSampleData, persistSeedData, upgradeCostPrices, upgradeLegacyPhotos, upgradeRemoveDrafts } from "@/store/actions";
+// import { usePosStore } from "@/components/pos/posStore";
 import { useSettingsStore } from "@/store/settings";
 
 /** Dark-mode surface presets (light mode uses its own palette from globals.css). */
@@ -19,16 +20,16 @@ export function ThemeSync() {
   const theme = useSettingsStore((s) => s.settings.theme);
 
   useEffect(() => {
-    // One time: the old sample (static) data is removed and lists start empty; the POS bill is emptied too.
-    if (clearSampleData()) {
-      usePosStore.getState().clear();
-      usePosStore.setState({ held: [] });
-    }
+    // Store data now comes from the server (API), so the old one-time browser data fixes are switched off:
+    // if (clearSampleData()) {
+    //   usePosStore.getState().clear();
+    //   usePosStore.setState({ held: [] });
+    // }
     applyLightDefault(); // one time: light mode becomes the default
-    persistSeedData();
-    upgradeLegacyPhotos();
-    upgradeCostPrices();
-    upgradeRemoveDrafts();
+    // persistSeedData();
+    // upgradeLegacyPhotos();
+    // upgradeCostPrices();
+    // upgradeRemoveDrafts();
   }, []);
 
   useEffect(() => {

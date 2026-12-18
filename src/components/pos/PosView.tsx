@@ -275,8 +275,8 @@ export function PosView() {
     return () => window.removeEventListener("keydown", onKey);
   }, [anyModal]);
 
-  const complete = (p: PaymentDetails) => {
-    const res = completePosSale({
+  const complete = async (p: PaymentDetails) => {
+    const res = await completePosSale({
       lines: totals.rows.map((r) => ({
         productId: r.product.id,
         size: r.line.size,

@@ -11,7 +11,7 @@ import { loginSchema, type LoginValues } from "@/lib/validation";
 import { logActivity } from "@/store/actions";
 import { DEMO_EMAIL, DEMO_PASSWORD, useAuthStore } from "@/store/auth";
 import { toast } from "@/store/ui";
-import { sleep } from "@/utils/helpers";
+// import { sleep } from "@/utils/helpers"; // no pretend delays now: the server answers
 import { AuthLayout } from "./AuthLayout";
 
 export function LoginForm() {
@@ -34,8 +34,8 @@ export function LoginForm() {
 
   const onSubmit = async (values: LoginValues) => {
     setError(null);
-    await sleep(700);
-    const res = login(values.email, values.password, values.remember);
+    // await sleep(700); // was a pretend delay; the server answers now
+    const res = await login(values.email, values.password, values.remember);
     if (!res.ok) {
       setError(res.error);
       toast.error("Sign in failed", res.error);

@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import { STORAGE_PREFIX } from "./createEntityStore";
+import { STORAGE_PREFIX } from "./prefix"; // was "./createEntityStore"
 
 interface UIState {
   sidebarCollapsed: boolean;

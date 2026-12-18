@@ -830,7 +830,7 @@ export function ProductForm({ product }: { product?: Product }) {
             {Object.keys(errors).length || (showExtra && hasExtraErrors)
               ? "Some fields need your attention."
               : isEdit
-                ? "Changes are saved to this browser (LocalStorage)."
+                ? "Changes are saved to the store database." /* was "Changes are saved to this browser (LocalStorage)." */
                 : "Fill in the details and create your product."}
           </p>
           <div className="flex gap-2">

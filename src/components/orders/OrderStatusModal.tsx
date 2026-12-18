@@ -27,6 +27,7 @@ function StatusForm({ order, onDone }: { order: Order; onDone: () => void }) {
   const [status, setStatus] = useState<OrderStatus | "">(options[0] ?? "");
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
   if (!options.length) {
     return (
@@ -43,12 +44,15 @@ function StatusForm({ order, onDone }: { order: Order; onDone: () => void }) {
     );
   }
 
-  const submit = () => {
+  const submit = async () => {
+    if (saving) return;
     if (!status) {
       setError("Select a new status");
       return;
     }
-    const ok = updateOrderStatus(order.id, status, note);
+    setSaving(true);
+    const ok = await updateOrderStatus(order.id, status, note);
+    setSaving(false);
     if (ok) {
       toast.success("Order updated", `${order.number} is now ${status}.`);
       onDone();

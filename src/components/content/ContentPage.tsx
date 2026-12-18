@@ -15,7 +15,7 @@ export function ContentPage() {
 
   return (
     <>
-      <PageHeader title="Website Content" description="Control what shoppers see on the TIPTOE storefront. Changes are saved to this browser." />
+      <PageHeader title="Website Content" description="Control what shoppers see on the TIPTOE storefront. Changes are saved to the store database." /* was "...saved to this browser." */ />
       <Tabs<Tab>
         className="mb-6"
         value={tab}

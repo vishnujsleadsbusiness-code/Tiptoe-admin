@@ -9,7 +9,7 @@ import { Button, ButtonLink, Field, Input } from "@/components/ui";
 import { forgotSchema, type ForgotValues } from "@/lib/validation";
 import { useAuthStore } from "@/store/auth";
 import { toast } from "@/store/ui";
-import { sleep } from "@/utils/helpers";
+// import { sleep } from "@/utils/helpers"; // no pretend delays now: the server answers
 import { AuthLayout } from "./AuthLayout";
 
 export function ForgotPasswordForm() {
@@ -23,8 +23,8 @@ export function ForgotPasswordForm() {
   } = useForm<ForgotValues>({ resolver: zodResolver(forgotSchema), defaultValues: { email: "" } });
 
   const onSubmit = async ({ email }: ForgotValues) => {
-    await sleep(800);
-    const res = requestReset(email);
+    // await sleep(800); // was a pretend delay; the server answers now
+    const res = await requestReset(email);
     if (!res.ok || !res.token) {
       setError("email", { message: res.error });
       return;

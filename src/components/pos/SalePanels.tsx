@@ -166,7 +166,7 @@ function Qty({ lineId, quantity, max }: { lineId: string; quantity: number; max:
 interface PaymentSummaryProps {
   totals: PosTotals;
   /** Pay completes the sale straight away; there is no confirmation step. */
-  onPay: (p: PaymentDetails) => void;
+  onPay: (p: PaymentDetails) => void | Promise<void>;
   /** The Pay button, so F9 can press it. */
   payButtonRef?: RefObject<HTMLButtonElement | null>;
   className?: string;
@@ -184,6 +184,8 @@ export function PaymentSummary({ totals, onPay, payButtonRef, className }: Payme
   const [tendered, setTendered] = useState("");
   const [reference, setReference] = useState("");
   const [note, setNote] = useState("");
+  /** The sale is being saved on the server: Pay is locked so it cannot be charged twice. */
+  const [busy, setBusy] = useState(false);
 
   const empty = totals.rows.length === 0;
   const cfg = METHODS.find((m) => m.method === method)!;
@@ -198,9 +200,14 @@ export function PaymentSummary({ totals, onPay, payButtonRef, className }: Payme
   const canPay = !empty && !stockIssue && cashValid && !needsCustomer;
 
   // Not a <form>: the discount control inside has its own form, and forms cannot be nested.
-  const pay = () => {
-    if (!canPay) return;
-    onPay({ method, tendered: method === "Cash" ? cash : undefined, reference: reference.trim() || undefined, note: note.trim() || undefined });
+  const pay = async () => {
+    if (!canPay || busy) return;
+    setBusy(true);
+    try {
+      await onPay({ method, tendered: method === "Cash" ? cash : undefined, reference: reference.trim() || undefined, note: note.trim() || undefined });
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -331,7 +338,7 @@ export function PaymentSummary({ totals, onPay, payButtonRef, className }: Payme
           <span className="text-sm font-medium text-muted">Payable amount</span>
           <span className="text-2xl font-semibold tabular-nums tracking-tight text-fg">{fmt(totals.total)}</span>
         </div>
-        <Button ref={payButtonRef} size="lg" className="mt-3 w-full text-base" onClick={pay} disabled={!canPay}>
+        <Button ref={payButtonRef} size="lg" className="mt-3 w-full text-base" onClick={pay} loading={busy} disabled={!canPay || busy}>
           {balance > 0 ? `Pay ${fmt(cash)} · ${fmt(balance)} pending` : `Pay ${fmt(totals.total)}`}
           <kbd className="ml-1 hidden rounded bg-accent-fg/10 px-1.5 py-0.5 text-[10px] font-medium sm:inline">F9</kbd>
         </Button>

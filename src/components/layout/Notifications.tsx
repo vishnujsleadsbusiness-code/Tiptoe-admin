@@ -2,6 +2,7 @@
 
 import { AlertTriangle, Bell, CheckCheck, CheckCircle2, Info, Trash2, XCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { clearNotifications, markAllNotificationsRead } from "@/store/actions";
 import { useNotificationStore } from "@/store/entities";
 import type { AppNotification } from "@/types";
 import { cn } from "@/utils/cn";
@@ -19,7 +20,7 @@ export function Notifications() {
   const router = useRouter();
   const items = useNotificationStore((s) => s.items);
   const update = useNotificationStore((s) => s.update);
-  const setAll = useNotificationStore((s) => s.setAll);
+  // const setAll = useNotificationStore((s) => s.setAll); // now saved on the server through the actions below
   const unread = items.filter((n) => !n.read).length;
 
   return (
@@ -54,7 +55,7 @@ export function Notifications() {
             <div className="flex gap-1">
               <button
                 type="button"
-                onClick={() => setAll(items.map((n) => ({ ...n, read: true })))}
+                onClick={markAllNotificationsRead} /* was: setAll(items.map((n) => ({ ...n, read: true }))) */
                 disabled={!unread}
                 className="rounded-lg p-1.5 text-muted transition-colors hover:bg-card-2 hover:text-accent disabled:opacity-40"
                 title="Mark all as read"
@@ -64,7 +65,7 @@ export function Notifications() {
               </button>
               <button
                 type="button"
-                onClick={() => setAll([])}
+                onClick={clearNotifications} /* was: setAll([]) */
                 disabled={!items.length}
                 className="rounded-lg p-1.5 text-muted transition-colors hover:bg-card-2 hover:text-danger disabled:opacity-40"
                 title="Clear all"

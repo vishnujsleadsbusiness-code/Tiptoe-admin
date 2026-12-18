@@ -5,7 +5,7 @@ import { AlertTriangle, CheckCircle2, PackagePlus, SlidersHorizontal } from "luc
 import Link from "next/link";
 import { useMemo } from "react";
 import { Button, EmptyState, Img, Skeleton, StatusBadge } from "@/components/ui";
-import { adjustStock } from "@/store/actions";
+import { adjustStockMany } from "@/store/actions"; // was adjustStock (one size per call)
 import { toast } from "@/store/ui";
 import type { Category, Product } from "@/types";
 import { cn } from "@/utils/cn";
@@ -24,11 +24,16 @@ export function LowStockAlerts({ products, categories, loading, onAdjust }: LowS
     [products],
   );
 
-  const restock = (p: Product, perSize: number) => {
+  const restock = async (p: Product, perSize: number) => {
     const sizes = sortSizes(p.sizes);
-    sizes.forEach((s) =>
-      adjustStock({ productId: p.id, variantKind: "size", variantKey: s, type: "add", quantity: perSize, reason: "Quick restock from low-stock alerts" }),
+    // Every size in one save.
+    const res = await adjustStockMany(
+      sizes.map((s) => ({ productId: p.id, variantKind: "size" as const, variantKey: s, type: "add" as const, quantity: perSize, reason: "Quick restock from low-stock alerts" })),
     );
+    if (!res.ok) {
+      toast.error("Restock failed", res.error);
+      return;
+    }
     toast.success("Restocked", `${p.name}: +${perSize} units across ${sizes.length} sizes (+${perSize * sizes.length} total).`);
   };
 
