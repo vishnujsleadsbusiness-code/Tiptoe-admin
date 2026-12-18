@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Globe } from "lucide-react";
+// import { Globe } from "lucide-react"; // Globe: only the hidden Website field used it
 import { useMemo, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
@@ -11,7 +11,7 @@ import { logActivity } from "@/store/actions";
 import { useBrandStore } from "@/store/entities";
 import { toast } from "@/store/ui";
 import type { Brand } from "@/types";
-import { slugify, uid } from "@/utils/helpers";
+import { uid, uniqueSlug } from "@/utils/helpers"; // was slugify (slug field hidden: the slug is made from the name)
 
 export const BRAND_COUNTRIES = ["India", "USA", "UK", "Italy", "Germany", "Japan", "Canada", "France", "Spain", "China", "Vietnam", "Other"];
 
@@ -24,7 +24,10 @@ export function BrandForm({ initial, onDone }: BrandFormProps) {
   const brands = useBrandStore((s) => s.items);
   const add = useBrandStore((s) => s.add);
   const update = useBrandStore((s) => s.update);
-  const [slugTouched, setSlugTouched] = useState(Boolean(initial));
+  // const [slugTouched, setSlugTouched] = useState(Boolean(initial)); // setter was used by the hidden slug field
+  const [slugTouched] = useState(Boolean(initial));
+  /** Slugs of the other brands, so a new one never repeats them. */
+  const takenSlugs = useMemo(() => brands.filter((b) => b.id !== initial?.id).map((b) => b.slug), [brands, initial?.id]);
 
   const schema = useMemo(() => {
     const others = brands.filter((b) => b.id !== initial?.id);
@@ -98,21 +101,24 @@ export function BrandForm({ initial, onDone }: BrandFormProps) {
           />
         </Field>
         <div className="space-y-4">
-          <Field label="Brand name" htmlFor="brand-name" error={errors.name?.message} required>
+          <Field label="Brand name" htmlFor="brand-name" error={errors.name?.message ?? errors.slug?.message /* slug field is hidden: show its problems here */} required>
             <Input
               id="brand-name"
               placeholder="e.g. Stride Lab"
               error={!!errors.name}
               {...register("name", {
                 onChange: (e) => {
-                  if (!slugTouched) setValue("slug", slugify(e.target.value), { shouldValidate: true });
+                  // if (!slugTouched) setValue("slug", slugify(e.target.value), { shouldValidate: true });
+                  if (!slugTouched) setValue("slug", uniqueSlug(e.target.value, takenSlugs, "brand"), { shouldValidate: true });
                 },
               })}
             />
           </Field>
+          {/* Slug field hidden: the slug is made from the brand name automatically (still saved to the API).
           <Field label="Slug" htmlFor="brand-slug" error={errors.slug?.message} required>
             <Input id="brand-slug" prefix="/" placeholder="stride-lab" error={!!errors.slug} {...register("slug", { onChange: () => setSlugTouched(true) })} />
           </Field>
+          */}
         </div>
       </div>
       {/* Description field removed (not needed).
@@ -121,9 +127,11 @@ export function BrandForm({ initial, onDone }: BrandFormProps) {
       </Field>
       */}
       <div className="grid gap-4 sm:grid-cols-2">
+        {/* Website field hidden (optional; existing values are kept and still saved).
         <Field label="Website" htmlFor="brand-web" error={errors.website?.message} hint="Optional">
           <Input id="brand-web" placeholder="https://brand.com" leftIcon={<Globe />} error={!!errors.website} {...register("website")} />
         </Field>
+        */}
         <Field label="Country of origin" htmlFor="brand-country" error={errors.country?.message} required>
           <Select id="brand-country" error={!!errors.country} options={BRAND_COUNTRIES.map((c) => ({ label: c, value: c }))} {...register("country")} />
         </Field>

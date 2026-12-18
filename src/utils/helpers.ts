@@ -14,6 +14,19 @@ export function slugify(text: string) {
     .replace(/^-|-$/g, "");
 }
 
+/**
+ * A slug made from `text` that is not in `taken`: adds -2, -3… when needed, and never comes out
+ * shorter than `min` (falls back to `fallback`). Used where the slug field is hidden.
+ */
+export function uniqueSlug(text: string, taken: Iterable<string>, fallback = "item", min = 2) {
+  const used = new Set(taken);
+  let base = slugify(text);
+  if (base.length < min) base = base ? `${base}-${fallback}` : fallback;
+  let slug = base;
+  for (let n = 2; used.has(slug); n++) slug = `${base}-${n}`;
+  return slug;
+}
+
 export function sum<T>(arr: T[], pick: (x: T) => number) {
   return arr.reduce((acc, x) => acc + (pick(x) || 0), 0);
 }

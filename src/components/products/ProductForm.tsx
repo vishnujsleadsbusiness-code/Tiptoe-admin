@@ -46,7 +46,7 @@ import { useBrandStore, useCategoryStore, useProductStore } from "@/store/entiti
 import { toast } from "@/store/ui";
 import type { ColorOption, Gender, Model3D, Product } from "@/types";
 import { cn } from "@/utils/cn";
-import { formatBytes, sleep, slugify, uid } from "@/utils/helpers";
+import { formatBytes, sleep, slugify, uid, uniqueSlug } from "@/utils/helpers";
 import { DEMO_MODEL, ModelPreview } from "./ModelViewer";
 
 /* ---------------- Schema ---------------- */
@@ -368,18 +368,20 @@ export function ProductForm({ product }: { product?: Product }) {
           <Card>
             <CardHeader icon={<Info />} title="Basic information" description="Name, identifiers and catalog placement." />
             <CardBody className="grid gap-5 sm:grid-cols-2">
-              <Field label="Product name" htmlFor="name" error={errors.name?.message} required className="sm:col-span-2">
+              <Field label="Product name" htmlFor="name" error={errors.name?.message ?? errors.slug?.message /* slug field is hidden: show its problems here */} required className="sm:col-span-2">
                 <Input
                   id="name"
                   placeholder="e.g. Pulse Runner 5"
                   error={!!errors.name}
                   {...register("name", {
                     onChange: (e) => {
-                      if (!slugTouched) setValue("slug", slugify(e.target.value), { shouldValidate: isSubmitted });
+                      // if (!slugTouched) setValue("slug", slugify(e.target.value), { shouldValidate: isSubmitted });
+                      if (!slugTouched) setValue("slug", uniqueSlug(e.target.value, otherSlugs, "product", 3), { shouldValidate: isSubmitted });
                     },
                   })}
                 />
               </Field>
+              {/* Slug field hidden: the slug is made from the product name automatically (still saved to the API).
               <Field
                 label="Slug"
                 htmlFor="slug"
@@ -403,6 +405,7 @@ export function ProductForm({ product }: { product?: Product }) {
               >
                 <Input id="slug" prefix="/" placeholder="pulse-runner-5" error={!!errors.slug} {...register("slug", { onChange: () => setSlugTouched(true) })} />
               </Field>
+              */}
               {/* SKU is generated automatically and can't be edited. */}
               <Field label="SKU" htmlFor="sku" error={errors.sku?.message} hint="Generated automatically" required>
                 <Input id="sku" readOnly tabIndex={-1} className="cursor-default font-mono uppercase text-muted" error={!!errors.sku} {...register("sku")} />

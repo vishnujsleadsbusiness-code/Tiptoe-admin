@@ -9,7 +9,7 @@ import { logActivity } from "@/store/actions";
 import { useCategoryStore } from "@/store/entities";
 import { toast } from "@/store/ui";
 import type { Category } from "@/types";
-import { slugify, uid } from "@/utils/helpers";
+import { uid, uniqueSlug } from "@/utils/helpers"; // was slugify (slug field hidden: the slug is made from the name)
 
 interface CategoryFormProps {
   initial?: Category | null;
@@ -20,7 +20,10 @@ export function CategoryForm({ initial, onDone }: CategoryFormProps) {
   const categories = useCategoryStore((s) => s.items);
   const add = useCategoryStore((s) => s.add);
   const update = useCategoryStore((s) => s.update);
-  const [slugTouched, setSlugTouched] = useState(Boolean(initial));
+  // const [slugTouched, setSlugTouched] = useState(Boolean(initial)); // setter was used by the hidden slug field
+  const [slugTouched] = useState(Boolean(initial));
+  /** Slugs of the other categories, so a new one never repeats them. */
+  const takenSlugs = useMemo(() => categories.filter((c) => c.id !== initial?.id).map((c) => c.slug), [categories, initial?.id]);
 
   const schema = useMemo(() => {
     const others = categories.filter((c) => c.id !== initial?.id);
@@ -90,18 +93,20 @@ export function CategoryForm({ initial, onDone }: CategoryFormProps) {
           />
         </Field>
         <div className="space-y-4">
-          <Field label="Category name" htmlFor="cat-name" error={errors.name?.message} required>
+          <Field label="Category name" htmlFor="cat-name" error={errors.name?.message ?? errors.slug?.message /* slug field is hidden: show its problems here */} required>
             <Input
               id="cat-name"
               placeholder="e.g. Running Shoes"
               error={!!errors.name}
               {...register("name", {
                 onChange: (e) => {
-                  if (!slugTouched) setValue("slug", slugify(e.target.value), { shouldValidate: true });
+                  // if (!slugTouched) setValue("slug", slugify(e.target.value), { shouldValidate: true });
+                  if (!slugTouched) setValue("slug", uniqueSlug(e.target.value, takenSlugs, "category"), { shouldValidate: true });
                 },
               })}
             />
           </Field>
+          {/* Slug field hidden: the slug is made from the category name automatically (still saved to the API).
           <Field label="Slug" htmlFor="cat-slug" error={errors.slug?.message} hint="Used in storefront URLs" required>
             <Input
               id="cat-slug"
@@ -111,6 +116,7 @@ export function CategoryForm({ initial, onDone }: CategoryFormProps) {
               {...register("slug", { onChange: () => setSlugTouched(true) })}
             />
           </Field>
+          */}
         </div>
       </div>
       {/* Description field removed (not needed).

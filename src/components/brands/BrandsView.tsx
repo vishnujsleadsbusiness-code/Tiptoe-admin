@@ -1,6 +1,7 @@
 "use client";
 
-import { Award, ExternalLink, MoreVertical, Package, Pencil, Plus, Power, Trash2 } from "lucide-react";
+import { Award, MoreVertical, Pencil, Plus, Power, Trash2 } from "lucide-react";
+// import { Award, ExternalLink, MoreVertical, Package, Pencil, Plus, Power, Trash2 } from "lucide-react"; // ExternalLink, Package: only the hidden Website column and Linked Products card used them
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import {
@@ -50,6 +51,7 @@ export function BrandsView() {
   }, [products]);
 
   const activeCount = brands.filter((b) => b.active).length;
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- the Top Brand card is hidden (kept for when it comes back)
   const topBrand = useMemo(() => {
     let best: Brand | null = null;
     let rev = -1;
@@ -139,6 +141,7 @@ export function BrandsView() {
         </div>
       ),
     },
+    /* Website column hidden (the website field is hidden in the brand form too).
     {
       key: "website",
       header: "Website",
@@ -153,6 +156,7 @@ export function BrandsView() {
           <span className="text-xs text-subtle">—</span>
         ),
     },
+    */
     {
       key: "status",
       header: "Status",
@@ -217,9 +221,10 @@ export function BrandsView() {
         }
       />
 
-      <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4" /* was xl:grid-cols-4 (4 cards) */>
         <StatCard index={0} label="Total Brands" value={brands.length} icon={<Award />} tone="accent" highlight />
         <StatCard index={1} label="Active Brands" value={activeCount} icon={<Power />} tone="success" hint={`${brands.length - activeCount} inactive`} />
+        {/* Linked Products and Top Brand cards hidden (not needed).
         <StatCard index={2} label="Linked Products" value={products.length} icon={<Package />} tone="info" />
         <StatCard
           index={3}
@@ -229,6 +234,7 @@ export function BrandsView() {
           tone="violet"
           hint={topBrand ? `${fmt(stats[topBrand.id]?.revenue ?? 0, { compact: true })} est. revenue` : undefined}
         />
+        */}
       </div>
 
       <DataTable
