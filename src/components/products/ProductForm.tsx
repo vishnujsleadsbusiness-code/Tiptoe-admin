@@ -249,6 +249,11 @@ export function ProductForm({ product }: { product?: Product }) {
     images: images.length === 0 ? "Add at least one product image" : undefined,
     sizes: sizes.length === 0 ? "Select at least one size" : undefined,
     colors: colors.length === 0 ? "Select at least one color" : undefined,
+    // Colour stock must add up to the size stock (e.g. sizes 10 pairs → colours 10 pairs).
+    colorStock:
+      sizes.length > 0 && colors.length > 0 && colorTotal !== totalStock
+        ? `Color stock (${colorTotal}) must equal size stock (${totalStock})`
+        : undefined,
   };
   const hasExtraErrors = Object.values(extraErrors).some(Boolean);
 
@@ -727,10 +732,14 @@ export function ProductForm({ product }: { product?: Product }) {
                 <div>
                   <div className="mb-2 flex items-center justify-between gap-2">
                     <p className="text-xs font-medium tracking-wide text-muted">Color-wise stock</p>
+                    {/* Was only a warning (saving was still allowed):
                     {colorTotal !== totalStock && (
                       <p className="text-[11px] text-warning">
                         Color total ({colorTotal}) differs from size total ({totalStock})
                       </p>
+                    )} */}
+                    {extraErrors.colorStock && (
+                      <p className={cn("text-[11px]", showExtra ? "font-medium text-danger" : "text-warning")}>{extraErrors.colorStock}</p>
                     )}
                   </div>
                   <div className="grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-2" /* was grid-cols-2 sm:grid-cols-4 (inputs too narrow on small laptops) */>
