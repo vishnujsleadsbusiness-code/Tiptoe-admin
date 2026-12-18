@@ -5,6 +5,7 @@ import { AlertTriangle, CheckCircle2, PackagePlus, SlidersHorizontal } from "luc
 import Link from "next/link";
 import { useMemo } from "react";
 import { Button, EmptyState, Img, Skeleton, StatusBadge } from "@/components/ui";
+import { colorsForSize } from "@/utils/variants";
 import { adjustStockMany } from "@/store/actions"; // was adjustStock (one size per call)
 import { toast } from "@/store/ui";
 import type { Category, Product } from "@/types";
@@ -28,7 +29,9 @@ export function LowStockAlerts({ products, categories, loading, onAdjust }: LowS
     const sizes = sortSizes(p.sizes);
     // Every size in one save.
     const res = await adjustStockMany(
-      sizes.map((s) => ({ productId: p.id, variantKind: "size" as const, variantKey: s, type: "add" as const, quantity: perSize, reason: "Quick restock from low-stock alerts" })),
+      // sizes.map((s) => ({ productId: p.id, variantKind: "size" as const, variantKey: s, type: "add" as const, quantity: perSize, reason: "Quick restock from low-stock alerts" })),
+      // Stock per size + colour: the pairs go to the first colour of each size.
+      sizes.map((s) => ({ productId: p.id, variantKind: "size" as const, variantKey: s, color: p.variantStock ? colorsForSize(p, s)[0]?.name : undefined, type: "add" as const, quantity: perSize, reason: "Quick restock from low-stock alerts" })),
     );
     if (!res.ok) {
       toast.error("Restock failed", res.error);

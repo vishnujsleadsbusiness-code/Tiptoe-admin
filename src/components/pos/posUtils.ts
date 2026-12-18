@@ -23,6 +23,12 @@ export const lineKey = (productId: string, size: string, color: string) => `${pr
 
 /** Units still sellable for a size/colour, after what is already in the cart (optionally ignoring one line). */
 export function availableFor(product: Product, size: string, color: string, lines: CartLine[], ignoreLineId?: string) {
+  // Stock per size + colour: only that size + colour counts (e.g. size 8 has Red only).
+  if (product.variantStock) {
+    let used = 0;
+    for (const l of lines) if (l.productId === product.id && l.id !== ignoreLineId && l.size === size && l.color === color) used += l.quantity;
+    return Math.max(0, (product.variantStock[size]?.[color] ?? 0) - used);
+  }
   const sizeLeft = product.sizeStock[size] ?? 0;
   const colorLeft = product.colorStock[color] ?? 0;
   let sizeUsed = 0;

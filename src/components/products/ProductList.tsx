@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Copy,
+  // Copy, // Duplicate hidden
   Eye,
   FileDown,
   MoreHorizontal,
@@ -55,7 +55,8 @@ export function ProductList() {
   const removeMany = useProductStore((s) => s.removeMany);
   const categories = useCategoryStore((s) => s.items);
   const brands = useBrandStore((s) => s.items);
-  const { duplicate, toggleActive, destroy } = useProductActions();
+  // const { duplicate, toggleActive, destroy } = useProductActions();
+  const { toggleActive, destroy } = useProductActions(); // duplicate: hidden
   const [pendingDelete, setPendingDelete] = useState<PendingDelete>(null);
 
   const brandName = useMemo(() => Object.fromEntries(brands.map((b) => [b.id, b.name])), [brands]);
@@ -196,7 +197,7 @@ export function ProductList() {
               items={[
                 { label: "View details", icon: <Eye />, onClick: () => router.push(`/products/${p.id}`) },
                 { label: "Edit", icon: <Pencil />, onClick: () => router.push(`/products/${p.id}/edit`) },
-                { label: "Duplicate", icon: <Copy />, onClick: () => duplicate(p) },
+                // { label: "Duplicate", icon: <Copy />, onClick: () => duplicate(p) }, // Duplicate hidden
                 {
                   label: p.active ? "Deactivate" : "Activate",
                   icon: p.active ? <PowerOff /> : <Power />,
@@ -210,7 +211,8 @@ export function ProductList() {
         ),
       },
     ],
-    [brandName, categoryName, fmt, router, duplicate, toggleActive],
+    // [brandName, categoryName, fmt, router, duplicate, toggleActive],
+    [brandName, categoryName, fmt, router, toggleActive],
   );
 
   const filters = useMemo<FilterDef<Product>[]>(

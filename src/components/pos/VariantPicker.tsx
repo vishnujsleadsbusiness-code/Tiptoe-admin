@@ -6,6 +6,7 @@ import { Button, ColorDot, Img, Modal } from "@/components/ui";
 import { useCurrency } from "@/hooks/useCurrency";
 import type { Product } from "@/types";
 import { cn } from "@/utils/cn";
+import { colorsForSize } from "@/utils/variants";
 import { availableFor, type CartLine, unitPrice } from "./posUtils";
 
 interface VariantPickerProps {
@@ -27,16 +28,24 @@ export function VariantPicker({ product, presetSize, lines, onAdd, onClose }: Va
 
 function PickerBody({ product, presetSize, lines, onAdd }: { product: Product; presetSize?: string; lines: CartLine[]; onAdd: VariantPickerProps["onAdd"] }) {
   const fmt = useCurrency();
-  const sizeLeft = (s: string) => Math.min(product.sizeStock[s] ?? 0, Math.max(...product.colors.map((c) => availableFor(product, s, c.name, lines)), 0));
+  // const sizeLeft = (s: string) => Math.min(product.sizeStock[s] ?? 0, Math.max(...product.colors.map((c) => availableFor(product, s, c.name, lines)), 0));
+  const sizeLeft = (s: string) =>
+    product.variantStock
+      ? colorsForSize(product, s).reduce((a, c) => a + availableFor(product, s, c.name, lines), 0) // stock per size + colour: all colours of the size
+      : Math.min(product.sizeStock[s] ?? 0, Math.max(...product.colors.map((c) => availableFor(product, s, c.name, lines)), 0));
   const sellableSizes = product.sizes.filter((s) => sizeLeft(s) > 0);
   const [size, setSize] = useState<string>(presetSize && sizeLeft(presetSize) > 0 ? presetSize : sellableSizes.length === 1 ? sellableSizes[0] : "");
   const colorLeft = (c: string) => (size ? availableFor(product, size, c, lines) : Math.max(0, product.colorStock[c] ?? 0));
-  const sellableColors = product.colors.filter((c) => colorLeft(c.name) > 0);
+  // const sellableColors = product.colors.filter((c) => colorLeft(c.name) > 0);
+  // Colours are shown after a size is picked: only the colours of that size that are in stock.
+  const sellableColors = size ? colorsForSize(product, size).filter((c) => colorLeft(c.name) > 0) : [];
   const [color, setColor] = useState<string>(sellableColors.length === 1 ? sellableColors[0].name : "");
   const [qty, setQty] = useState(1);
 
-  const max = size && color ? availableFor(product, size, color, lines) : 0;
+  // const max = size && color ? availableFor(product, size, color, lines) : 0;
   const effectiveColor = color && colorLeft(color) > 0 ? color : sellableColors.length === 1 ? sellableColors[0].name : "";
+  // Uses the colour shown as picked (a size with one colour picks it by itself).
+  const max = size && effectiveColor ? availableFor(product, size, effectiveColor, lines) : 0;
   const canAdd = !!size && !!effectiveColor && max > 0 && qty <= max;
 
   const submit = () => {
@@ -76,6 +85,7 @@ function PickerBody({ product, presetSize, lines, onAdd }: { product: Product; p
                 disabled={left === 0}
                 onClick={() => {
                   setSize(s);
+                  setColor(""); // colours change with the size
                   setQty(1);
                 }}
                 aria-pressed={selected}
@@ -94,8 +104,10 @@ function PickerBody({ product, presetSize, lines, onAdd }: { product: Product; p
 
       <fieldset>
         <legend className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">Colour</legend>
+        {!size && <p className="text-sm text-subtle">Pick a size first to see its colours.</p>}
         <div className="flex flex-wrap gap-2">
-          {product.colors.map((c) => {
+          {/* {product.colors.map((c) => { */}
+          {sellableColors.map((c) => {
             const left = colorLeft(c.name);
             const selected = effectiveColor === c.name;
             return (

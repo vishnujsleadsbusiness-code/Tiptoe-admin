@@ -58,6 +58,8 @@ export interface StockAdjustment {
   productId: string;
   variantKind: "size" | "color";
   variantKey: string;
+  /** Colour, for products with stock per size + colour (variantKey is then the size). */
+  color?: string;
   type: StockAdjustmentType;
   quantity: number;
   reason: string;

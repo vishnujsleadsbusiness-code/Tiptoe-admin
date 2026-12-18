@@ -47,6 +47,7 @@ import { toast } from "@/store/ui";
 import type { ColorOption, Gender, Model3D, Product } from "@/types";
 import { cn } from "@/utils/cn";
 import { formatBytes, sleep, slugify, uid, uniqueSlug } from "@/utils/helpers";
+import { rollUp, splitLegacy, type VariantStock } from "@/utils/variants";
 import { DEMO_MODEL, ModelPreview } from "./ModelViewer";
 
 /* ---------------- Schema ---------------- */
@@ -120,10 +121,18 @@ export function ProductForm({ product }: { product?: Product }) {
   const [model, setModel] = useState<Model3D | null>(product?.model3d ?? null);
   const [modelUrl, setModelUrl] = useState("");
   const [modelError, setModelError] = useState<string | null>(null);
-  const [sizes, setSizes] = useState<string[]>(product?.sizes ?? SIZE_OPTIONS.slice(2, 8));
-  const [colors, setColors] = useState<string[]>(product?.colors.map((c) => c.name) ?? ["Black", "White"]);
-  const [sizeStock, setSizeStock] = useState<Record<string, number>>(product?.sizeStock ?? {});
-  const [colorStock, setColorStock] = useState<Record<string, number>>(product?.colorStock ?? {});
+  // const [sizes, setSizes] = useState<string[]>(product?.sizes ?? SIZE_OPTIONS.slice(2, 8));
+  // const [colors, setColors] = useState<string[]>(product?.colors.map((c) => c.name) ?? ["Black", "White"]);
+  // const [sizeStock, setSizeStock] = useState<Record<string, number>>(product?.sizeStock ?? {});
+  // const [colorStock, setColorStock] = useState<Record<string, number>>(product?.colorStock ?? {});
+  // New products start with no size and no colour picked.
+  const [sizes, setSizes] = useState<string[]>(product?.sizes ?? []);
+  /** Colours and stock for each size: { "8": { Red: 10 } }. Size totals and colour totals are worked out from it. */
+  const [variantStock, setVariantStock] = useState<VariantStock>(() =>
+    product ? (product.variantStock ?? splitLegacy(product.sizes, product.colors.map((c) => c.name), product.sizeStock, product.colorStock)) : {},
+  );
+  /** Older product with several colours: the colour split per size was guessed from its totals. */
+  const legacySplit = !!product && !product.variantStock && product.colors.length > 1;
   /** Colours added on this form (beyond the preset list and colours other products use). */
   const [customColors, setCustomColors] = useState<ColorOption[]>(product?.colors ?? []);
   const [newColor, setNewColor] = useState({ name: "", hex: "#2563EB" });
@@ -219,24 +228,35 @@ export function ProductForm({ product }: { product?: Product }) {
     }
     return out;
   }, [products, customColors]);
+  // Colours of the product = the colours picked in any of its sizes.
+  const colors = colorOptions.map((c) => c.name).filter((n) => sizes.some((s) => n in (variantStock[s] ?? {})));
+  const { sizeStock, colorStock } = rollUp(variantStock, sizes, colors);
+  const setSizeColors = (size: string, names: string[]) =>
+    setVariantStock((vs) => {
+      const row = vs[size] ?? {};
+      return { ...vs, [size]: Object.fromEntries(names.map((n) => [n, row[n] ?? 0])) };
+    });
+  const setVariantQty = (size: string, color: string, n: number) => setVariantStock((vs) => ({ ...vs, [size]: { ...(vs[size] ?? {}), [color]: n } }));
   const addColor = () => {
     const name = newColor.name.trim().replace(/\s+/g, " ");
     if (!name) return setNewColorError("Enter a colour name");
     if (name.length > 24) return setNewColorError("Keep it under 24 characters");
     const existing = colorOptions.find((c) => c.name.toLowerCase() === name.toLowerCase());
     if (existing) {
-      if (!colors.includes(existing.name)) setColors((c) => [...c, existing.name]);
-      setNewColorError(`"${existing.name}" is already in the list, so it is selected`);
+      // if (!colors.includes(existing.name)) setColors((c) => [...c, existing.name]);
+      // setNewColorError(`"${existing.name}" is already in the list, so it is selected`);
+      setNewColorError(`"${existing.name}" is already in the list: pick it in the sizes above`);
       return;
     }
     setCustomColors((c) => [...c, { name, hex: newColor.hex.toUpperCase() }]);
-    setColors((c) => [...c, name]);
+    // setColors((c) => [...c, name]); // colours are now picked per size
     setNewColor((n) => ({ ...n, name: "" }));
     setNewColorError(null);
   };
   const sizeOptions = sizeOptionsFor(gender);
   const totalStock = sizes.reduce((a, s) => a + (sizeStock[s] ?? 0), 0);
   const colorTotal = colors.reduce((a, c) => a + (colorStock[c] ?? 0), 0);
+  const sizesWithoutColor = sizeOptions.filter((s) => sizes.includes(s) && !Object.keys(variantStock[s] ?? {}).length);
   const selling = Number.isFinite(discountPrice) && discountPrice ? discountPrice : Number.isFinite(price) ? price : 0;
   const taxAmount = (selling * (Number.isFinite(taxPercent) ? taxPercent : 0)) / 100;
   const cost = Number.isFinite(costPrice) && costPrice > 0 ? costPrice : 0;
@@ -248,12 +268,16 @@ export function ProductForm({ product }: { product?: Product }) {
   const extraErrors = {
     images: images.length === 0 ? "Add at least one product image" : undefined,
     sizes: sizes.length === 0 ? "Select at least one size" : undefined,
-    colors: colors.length === 0 ? "Select at least one color" : undefined,
+    // colors: colors.length === 0 ? "Select at least one color" : undefined,
+    // Every size needs at least one colour.
+    colors: sizesWithoutColor.length ? `Choose a colour for size ${sizesWithoutColor.join(", ")}` : undefined,
     // Colour stock must add up to the size stock (e.g. sizes 10 pairs → colours 10 pairs).
-    colorStock:
-      sizes.length > 0 && colors.length > 0 && colorTotal !== totalStock
-        ? `Color stock (${colorTotal}) must equal size stock (${totalStock})`
-        : undefined,
+    // Not needed now: the size and colour totals come from the same counts, so they always match.
+    // colorStock:
+    //   sizes.length > 0 && colors.length > 0 && colorTotal !== totalStock
+    //     ? `Color stock (${colorTotal}) must equal size stock (${totalStock})`
+    //     : undefined,
+    colorStock: undefined as string | undefined,
   };
   const hasExtraErrors = Object.values(extraErrors).some(Boolean);
 
@@ -295,8 +319,13 @@ export function ProductForm({ product }: { product?: Product }) {
     }
     await sleep(500);
     const now = new Date().toISOString();
-    const sizeMap = Object.fromEntries(sizes.map((s) => [s, sizeStock[s] ?? 0]));
-    const colorMap = Object.fromEntries(colors.map((c) => [c, colorStock[c] ?? 0]));
+    // const sizeMap = Object.fromEntries(sizes.map((s) => [s, sizeStock[s] ?? 0]));
+    // const colorMap = Object.fromEntries(colors.map((c) => [c, colorStock[c] ?? 0]));
+    const savedSizes = sizeOptions.filter((s) => sizes.includes(s));
+    const savedVariants: VariantStock = Object.fromEntries(savedSizes.map((s) => [s, { ...(variantStock[s] ?? {}) }]));
+    const totals = rollUp(savedVariants, savedSizes, colors);
+    const sizeMap = totals.sizeStock;
+    const colorMap = totals.colorStock;
     const payload = {
       name: v.name.trim(),
       slug: v.slug.trim(),
@@ -315,6 +344,7 @@ export function ProductForm({ product }: { product?: Product }) {
       colors: colorOptions.filter((c) => colors.includes(c.name)), // was COLOR_OPTIONS.filter(...): custom colours are kept too
       sizeStock: sizeMap,
       colorStock: colorMap,
+      variantStock: savedVariants,
       stock: Object.values(sizeMap).reduce((a, b) => a + b, 0),
       lowStockThreshold: v.lowStockThreshold,
       material: v.material,
@@ -647,10 +677,11 @@ export function ProductForm({ product }: { product?: Product }) {
               <Field label={`Available sizes (${gender === "Kids" ? "Kids" : "UK"})`} error={showExtra ? extraErrors.sizes : undefined} required>
                 <ChipSelect options={sizeOptions.map((s) => ({ label: s, value: s }))} value={sizes} onChange={setSizes} />
               </Field>
+              {/* Was one stock box per size (size-wise stock), with colours and colour-wise stock picked separately below:
               {sizes.length > 0 && (
                 <div>
                   <p className="mb-2 text-xs font-medium tracking-wide text-muted">Size-wise stock</p>
-                  <div className="grid grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-2" /* was grid-cols-3 sm:grid-cols-5 lg:grid-cols-7 (only 2 digits showed on small laptops) */>
+                  <div className="grid grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-2" (was grid-cols-3 sm:grid-cols-5 lg:grid-cols-7: only 2 digits showed on small laptops)>
                     {sizeOptions
                       .filter((s) => sizes.includes(s))
                       .map((s) => (
@@ -659,9 +690,48 @@ export function ProductForm({ product }: { product?: Product }) {
                   </div>
                 </div>
               )}
+              */}
 
-              <Field label="Available colors" error={showExtra ? extraErrors.colors : undefined} required>
-                <ChipSelect options={colorOptions.map((c) => ({ label: c.name, value: c.name, color: c.hex }))} value={colors} onChange={setColors} />
+              {/* Each size: pick its colours, then the stock of each colour (e.g. size 8 → Red 10). */}
+              {sizes.length > 0 && (
+                <div className="space-y-3">
+                  <p className="text-xs font-medium tracking-wide text-muted">Colours and stock for each size</p>
+                  {legacySplit && (
+                    <p className="rounded-xl border border-line bg-bg/40 p-3 text-xs leading-relaxed text-muted">
+                      This product kept stock per size and per colour separately. The colour split below was filled in from those totals: please check it before saving.
+                    </p>
+                  )}
+                  {sizeOptions
+                    .filter((s) => sizes.includes(s))
+                    .map((s) => {
+                      const row = variantStock[s] ?? {};
+                      const chosen = colorOptions.filter((c) => c.name in row);
+                      const pairs = chosen.reduce((a, c) => a + (row[c.name] ?? 0), 0);
+                      const missing = showExtra && chosen.length === 0;
+                      return (
+                        <div key={s} data-size-block={s} className={cn("rounded-xl border bg-bg/30 p-3", missing ? "border-danger" : "border-line")}>
+                          <div className="mb-2 flex items-center justify-between gap-2">
+                            <p className="text-sm font-semibold text-fg">Size {s}</p>
+                            <span className="text-xs tabular-nums text-muted">{pairs} pairs</span>
+                          </div>
+                          <ChipSelect options={colorOptions.map((c) => ({ label: c.name, value: c.name, color: c.hex }))} value={chosen.map((c) => c.name)} onChange={(names) => setSizeColors(s, names)} />
+                          {chosen.length > 0 && (
+                            <div className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-2">
+                              {chosen.map((c) => (
+                                <StockInput key={c.name} label={c.name} swatch={c.hex} value={row[c.name] ?? 0} onChange={(n) => setVariantQty(s, c.name, n)} />
+                              ))}
+                            </div>
+                          )}
+                          {missing && <p className="mt-2 text-xs text-danger">Choose at least one colour for size {s}</p>}
+                        </div>
+                      );
+                    })}
+                </div>
+              )}
+
+              {/* <Field label="Available colors" error={showExtra ? extraErrors.colors : undefined} required> */}
+              <Field label="New colour" hint="Add a colour that isn't in the list. It can then be picked in any size above.">
+                {/* <ChipSelect options={colorOptions.map((c) => ({ label: c.name, value: c.name, color: c.hex }))} value={colors} onChange={setColors} /> */}
                 {/* Add your own colour: colour swatch (click = colour picker dialog) + hex code + name */}
                 <div className="mt-3 flex flex-wrap items-start gap-2">
                   {/* Was a small swatch only:
@@ -719,36 +789,38 @@ export function ProductForm({ product }: { product?: Product }) {
                       placeholder="New colour, e.g. Olive"
                       aria-label="New colour name"
                       className="h-9"
-                      error={!!newColorError && !newColorError.includes("selected")}
+                      error={!!newColorError && !newColorError.includes("selected") && !newColorError.includes("already")}
                     />
                   </div>
                   <Button type="button" variant="secondary" size="sm" className="h-9" icon={<Plus className="h-3.5 w-3.5" />} onClick={addColor}>
                     Add colour
                   </Button>
-                  {newColorError && <p className={cn("basis-full text-xs", newColorError.includes("selected") ? "text-muted" : "text-danger")}>{newColorError}</p>}
+                  {newColorError && <p className={cn("basis-full text-xs", newColorError.includes("selected") || newColorError.includes("already") ? "text-muted" : "text-danger")}>{newColorError}</p>}
                 </div>
               </Field>
+              {/* Was a separate colour-wise stock list (now each size has its own colours above):
               {colors.length > 0 && (
                 <div>
                   <div className="mb-2 flex items-center justify-between gap-2">
                     <p className="text-xs font-medium tracking-wide text-muted">Color-wise stock</p>
-                    {/* Was only a warning (saving was still allowed):
+                    (Was only a warning, saving was still allowed:
                     {colorTotal !== totalStock && (
                       <p className="text-[11px] text-warning">
                         Color total ({colorTotal}) differs from size total ({totalStock})
                       </p>
-                    )} */}
+                    )})
                     {extraErrors.colorStock && (
                       <p className={cn("text-[11px]", showExtra ? "font-medium text-danger" : "text-warning")}>{extraErrors.colorStock}</p>
                     )}
                   </div>
-                  <div className="grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-2" /* was grid-cols-2 sm:grid-cols-4 (inputs too narrow on small laptops) */>
+                  <div className="grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-2" (was grid-cols-2 sm:grid-cols-4: inputs too narrow on small laptops)>
                     {colorOptions.filter((c) => colors.includes(c.name)).map((c) => (
                       <StockInput key={c.name} label={c.name} swatch={c.hex} value={colorStock[c.name] ?? 0} onChange={(n) => setColorStock((m) => ({ ...m, [c.name]: n }))} />
                     ))}
                   </div>
                 </div>
               )}
+              */}
             </CardBody>
           </Card>
         </div>

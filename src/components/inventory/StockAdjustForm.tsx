@@ -9,9 +9,29 @@ import { Button, ColorDot, Field, Img, Input, Select } from "@/components/ui";
 import { adjustStock } from "@/store/actions";
 import { useProductStore } from "@/store/entities";
 import { toast } from "@/store/ui";
-import type { StockAdjustmentType } from "@/types";
+import type { Product, StockAdjustmentType } from "@/types";
 import { cn } from "@/utils/cn";
+import { colorsForSize, variantQty } from "@/utils/variants";
 import { sortSizes, type AdjustTarget } from "./stock";
+
+/**
+ * Products with stock per size + colour: after the size (or colour) comes the colour (or size).
+ * Returns the choices for that second step, with their stock.
+ */
+function secondOptions(p: Product | undefined, kind: "size" | "color", key: string) {
+  if (!p?.variantStock) return [];
+  if (kind === "size") return colorsForSize(p, key).map((c) => ({ key: c.name, label: c.name, hex: c.hex as string | undefined, qty: variantQty(p, key, c.name) }));
+  return sortSizes(p.sizes)
+    .filter((sz) => key in (p.variantStock![sz] ?? {}))
+    .map((sz) => ({ key: sz, label: `Size ${sz}`, hex: undefined as string | undefined, qty: variantQty(p, sz, key) }));
+}
+
+/** Size and colour picked, for products with stock per size + colour. */
+function resolveVariant(p: Product | undefined, kind: "size" | "color", key: string, second: string) {
+  const opts = secondOptions(p, kind, key);
+  const sec = opts.some((o) => o.key === second) ? second : (opts[0]?.key ?? "");
+  return kind === "size" ? { size: key, color: sec } : { size: sec, color: key };
+}
 
 const QUICK_REASONS = [
   "New shipment received",
@@ -51,6 +71,7 @@ export function StockAdjustForm({ target, onDone }: StockAdjustFormProps) {
           productId: z.string().min(1, "Select a product"),
           variantKind: z.enum(["size", "color"]),
           variantKey: z.string().min(1, "Select a variant"),
+          second: z.string(),
           type: z.enum(["add", "remove", "set"]),
           quantity: z
             .number({ error: "Enter a quantity" })
@@ -65,7 +86,9 @@ export function StockAdjustForm({ target, onDone }: StockAdjustFormProps) {
           }
           if (v.type === "remove") {
             const p = products.find((x) => x.id === v.productId);
-            const current = p ? ((v.variantKind === "size" ? p.sizeStock : p.colorStock)[v.variantKey] ?? 0) : 0;
+            // const current = p ? ((v.variantKind === "size" ? p.sizeStock : p.colorStock)[v.variantKey] ?? 0) : 0;
+            const rv = resolveVariant(p, v.variantKind, v.variantKey, v.second);
+            const current = !p ? 0 : p.variantStock ? variantQty(p, rv.size, rv.color) : ((v.variantKind === "size" ? p.sizeStock : p.colorStock)[v.variantKey] ?? 0);
             if (v.quantity > current) {
               ctx.addIssue({ code: "custom", path: ["quantity"], message: `Only ${current} units available to remove` });
             }
@@ -88,15 +111,16 @@ export function StockAdjustForm({ target, onDone }: StockAdjustFormProps) {
       productId: initialProduct?.id ?? "",
       variantKind: initialKind,
       variantKey: initialKey,
+      second: "",
       type: "add",
       quantity: 10,
       reason: "",
     },
   });
 
-  const [productId, variantKind, variantKey, type, quantity] = useWatch({
+  const [productId, variantKind, variantKey, type, quantity, second] = useWatch({
     control,
-    name: ["productId", "variantKind", "variantKey", "type", "quantity"],
+    name: ["productId", "variantKind", "variantKey", "type", "quantity", "second"],
   });
   const product = products.find((p) => p.id === productId);
 
@@ -106,7 +130,11 @@ export function StockAdjustForm({ target, onDone }: StockAdjustFormProps) {
     return product.colors.map((c) => ({ key: c.name, label: c.name, qty: product.colorStock[c.name] ?? 0, hex: c.hex as string | undefined }));
   }, [product, variantKind]);
 
-  const current = variants.find((v) => v.key === variantKey)?.qty ?? 0;
+  // const current = variants.find((v) => v.key === variantKey)?.qty ?? 0;
+  const isVariant = !!product?.variantStock;
+  const seconds = secondOptions(product, variantKind, variantKey);
+  const picked = resolveVariant(product, variantKind, variantKey, second);
+  const current = isVariant && product ? variantQty(product, picked.size, picked.color) : (variants.find((v) => v.key === variantKey)?.qty ?? 0);
   const q = Number.isFinite(quantity) ? quantity : 0;
   const next = type === "add" ? current + q : type === "remove" ? Math.max(0, current - q) : q;
 
@@ -117,13 +145,24 @@ export function StockAdjustForm({ target, onDone }: StockAdjustFormProps) {
   };
 
   const onSubmit = async (v: Values) => {
-    const res = await adjustStock({ ...v, reason: v.reason.trim() });
+    // const res = await adjustStock({ ...v, reason: v.reason.trim() });
+    const pv = products.find((x) => x.id === v.productId);
+    const rv = resolveVariant(pv, v.variantKind, v.variantKey, v.second);
+    const base = { productId: v.productId, type: v.type, quantity: v.quantity, reason: v.reason.trim() };
+    if (pv?.variantStock && (!rv.size || !rv.color)) {
+      toast.error("Adjustment failed", "Choose a size and a colour");
+      return;
+    }
+    const res = await adjustStock(
+      pv?.variantStock ? { ...base, variantKind: "size", variantKey: rv.size, color: rv.color } : { ...base, variantKind: v.variantKind, variantKey: v.variantKey },
+    );
     if (!res.ok) {
       toast.error("Adjustment failed", res.error);
       return;
     }
     const p = products.find((x) => x.id === v.productId);
-    toast.success("Stock updated", `${p?.name ?? "Product"} · ${v.variantKind} ${v.variantKey}: ${res.before} → ${res.after}`);
+    // toast.success("Stock updated", `${p?.name ?? "Product"} · ${v.variantKind} ${v.variantKey}: ${res.before} → ${res.after}`);
+    toast.success("Stock updated", `${p?.name ?? "Product"} · ${p?.variantStock ? `size ${rv.size} · ${rv.color}` : `${v.variantKind} ${v.variantKey}`}: ${res.before} → ${res.after}`);
     onDone();
   };
 
@@ -203,6 +242,18 @@ export function StockAdjustForm({ target, onDone }: StockAdjustFormProps) {
             </button>
           ))}
         </div>
+      )}
+
+      {/* Stock per size + colour: pick the colour of the size (or the size of the colour). */}
+      {isVariant && (
+        <Field label={variantKind === "size" ? "Colour" : "Size"} htmlFor="adj-second" required>
+          <Select
+            id="adj-second"
+            options={seconds.map((o) => ({ label: `${o.label} — ${o.qty} in stock`, value: o.key }))}
+            value={variantKind === "size" ? picked.color : picked.size}
+            onChange={(e) => setValue("second", e.target.value)}
+          />
+        </Field>
       )}
 
       <Field label="Adjustment" required>
