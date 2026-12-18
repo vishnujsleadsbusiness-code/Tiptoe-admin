@@ -27,9 +27,11 @@ import { useSettingsStore } from "./settings"; // was also useContentStore (pers
 import { applyChanges, type Changes } from "./sync";
 import { toast } from "./ui";
 
+// Activity log is no longer saved in the database: logActivity does nothing now.
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 export function logActivity(type: ActivityType, message: string) {
   // Saved on the server; the server keeps the full log and sends the latest 100.
-  useActivityStore.getState().add({ id: uid("act_"), type, message, createdAt: new Date().toISOString() });
+  // useActivityStore.getState().add({ id: uid("act_"), type, message, createdAt: new Date().toISOString() });
 }
 
 // Previous version (worked on this browser's data only):
