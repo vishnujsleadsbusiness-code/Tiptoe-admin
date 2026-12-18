@@ -1,10 +1,12 @@
 "use client";
 
-import { Download, FileText, MessageCircle, Send, Share2 } from "lucide-react";
+// import { Download, FileText, MessageCircle, Send, Share2 } from "lucide-react";
+import { Download, MessageCircle, Send } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button, Field, Input, Modal, Textarea } from "@/components/ui";
-import { canShareFiles, downloadFile, receiptPdf } from "@/lib/receiptPdf";
-import { toast } from "@/store/ui";
+// import { canShareFiles, downloadFile, receiptPdf } from "@/lib/receiptPdf";
+import { downloadFile, receiptPdf } from "@/lib/receiptPdf";
+// import { toast } from "@/store/ui";
 import { Receipt } from "./Receipt";
 import { useCurrency } from "@/hooks/useCurrency";
 import { useCustomerStore } from "@/store/entities";
@@ -53,12 +55,10 @@ export function receiptCaption(order: Order, storeName: string, fmt: Fmt) {
 }
 
 /**
- * "WhatsApp" button: makes the receipt PDF and shares it.
- * - Phones, tablets and most desktop browsers: the share menu opens with the PDF attached; pick
- *   WhatsApp, then the customer.
- * - Browsers that cannot share files: the PDF is downloaded and WhatsApp opens on the customer's
- *   number with the note, ready for the PDF to be attached.
- * "Text only" still sends the full receipt as a WhatsApp message, as before.
+ * "WhatsApp" button: dialog with the customer's number and the receipt text.
+ * - "Send WhatsApp" opens WhatsApp on that number with the text ready.
+ * - "Download PDF" saves the receipt as a PDF.
+ * (The "Share PDF" button is hidden; its code is kept commented below.)
  */
 export function WhatsAppReceiptButton({ order, size = "sm", className, label = "WhatsApp" }: { order: Order; size?: "sm" | "md"; className?: string; label?: string }) {
   const fmt = useCurrency();
@@ -70,16 +70,17 @@ export function WhatsAppReceiptButton({ order, size = "sm", className, label = "
   const [touched, setTouched] = useState(false);
   const [pdf, setPdf] = useState<File | null>(null);
   const [pdfError, setPdfError] = useState(false);
-  const [shareFiles, setShareFiles] = useState(false);
+  // const [shareFiles, setShareFiles] = useState(false);
   const receiptRef = useRef<HTMLDivElement>(null);
 
   const start = () => {
     setPhone(order.customerPhone || customer?.phone || "");
-    setText(receiptCaption(order, storeName, fmt));
+    // setText(receiptCaption(order, storeName, fmt));
+    setText(receiptMessage(order, storeName, fmt));
     setTouched(false);
     setPdf(null);
     setPdfError(false);
-    setShareFiles(canShareFiles());
+    // setShareFiles(canShareFiles());
     setOpen(true);
   };
 
@@ -107,31 +108,33 @@ export function WhatsAppReceiptButton({ order, size = "sm", className, label = "
   const waLink = (message: string) =>
     number ? `https://wa.me/${number}?text=${encodeURIComponent(message)}` : `https://wa.me/?text=${encodeURIComponent(message)}`;
 
-  /** Share menu with the PDF (pick WhatsApp there), or download + open the WhatsApp chat. */
-  const sharePdf = async () => {
-    if (!pdf) return;
-    if (shareFiles) {
-      try {
-        await navigator.share({ files: [pdf], title: `Receipt ${order.number}`, text: text.trim() || undefined });
-        setOpen(false);
-      } catch (e) {
-        if ((e as DOMException)?.name !== "AbortError") toast.error("Couldn't open the share menu", "Use Download PDF and attach it in WhatsApp.");
-      }
-      return;
-    }
-    setTouched(true);
-    if (!number) return;
-    downloadFile(pdf);
-    window.open(waLink(text), "_blank", "noopener,noreferrer");
-    toast.info("Receipt PDF downloaded", "In the WhatsApp chat, tap the clip (attach) and choose the PDF.");
-    setOpen(false);
-  };
+  // Share PDF button hidden: kept for reference.
+  // /** Share menu with the PDF (pick WhatsApp there), or download + open the WhatsApp chat. */
+  // const sharePdf = async () => {
+  //   if (!pdf) return;
+  //   if (shareFiles) {
+  //     try {
+  //       await navigator.share({ files: [pdf], title: `Receipt ${order.number}`, text: text.trim() || undefined });
+  //       setOpen(false);
+  //     } catch (e) {
+  //       if ((e as DOMException)?.name !== "AbortError") toast.error("Couldn't open the share menu", "Use Download PDF and attach it in WhatsApp.");
+  //     }
+  //     return;
+  //   }
+  //   setTouched(true);
+  //   if (!number) return;
+  //   downloadFile(pdf);
+  //   window.open(waLink(text), "_blank", "noopener,noreferrer");
+  //   toast.info("Receipt PDF downloaded", "In the WhatsApp chat, tap the clip (attach) and choose the PDF.");
+  //   setOpen(false);
+  // };
 
-  /** The full receipt as a WhatsApp text message (no PDF). */
+  /** Opens the customer's WhatsApp chat with the receipt message (as edited in the dialog). */
   const sendText = () => {
     setTouched(true);
-    if (!number) return;
-    window.open(waLink(receiptMessage(order, storeName, fmt)), "_blank", "noopener,noreferrer");
+    if (!number || !text.trim()) return;
+    // window.open(waLink(receiptMessage(order, storeName, fmt)), "_blank", "noopener,noreferrer");
+    window.open(waLink(text), "_blank", "noopener,noreferrer");
     setOpen(false);
   };
 
@@ -148,13 +151,16 @@ export function WhatsAppReceiptButton({ order, size = "sm", className, label = "
         description={`${order.number} · ${order.customerName}`}
         footer={
           <div className="flex w-full flex-wrap items-center justify-end gap-2">
-            <Button variant="ghost" size="sm" icon={<FileText className="h-3.5 w-3.5" />} onClick={sendText} className="mr-auto">
+            {/* <Button variant="ghost" size="sm" icon={<FileText className="h-3.5 w-3.5" />} onClick={sendText} className="mr-auto">
               Text only
-            </Button>
-            <Button variant="secondary" size="sm" icon={<Download className="h-3.5 w-3.5" />} disabled={!pdf} onClick={() => pdf && downloadFile(pdf)}>
+            </Button> */}
+            <Button variant="secondary" size="sm" icon={<Download className="h-3.5 w-3.5" />} loading={!pdf && !pdfError} disabled={!pdf} onClick={() => pdf && downloadFile(pdf)}>
               Download PDF
             </Button>
-            <Button
+            <Button size="sm" icon={<Send className="h-4 w-4" />} onClick={sendText} className="bg-[#1FAF54] text-white hover:brightness-110">
+              Send WhatsApp
+            </Button>
+            {/* <Button
               size="sm"
               icon={shareFiles ? <Share2 className="h-4 w-4" /> : <Send className="h-4 w-4" />}
               onClick={sharePdf}
@@ -163,7 +169,7 @@ export function WhatsAppReceiptButton({ order, size = "sm", className, label = "
               className="bg-[#1FAF54] text-white hover:brightness-110"
             >
               {shareFiles ? "Share PDF" : "Send PDF"}
-            </Button>
+            </Button> */}
           </div>
         }
       >
@@ -171,27 +177,32 @@ export function WhatsAppReceiptButton({ order, size = "sm", className, label = "
           className="space-y-4"
           onSubmit={(e) => {
             e.preventDefault();
-            sharePdf();
+            // sharePdf();
+            sendText();
           }}
         >
-          <p className="rounded-xl border border-line bg-bg/40 p-3 text-xs leading-relaxed text-muted">
+          {/* <p className="rounded-xl border border-line bg-bg/40 p-3 text-xs leading-relaxed text-muted">
             {pdfError
               ? "The PDF could not be made on this device. Use Text only to send the receipt as a message."
               : shareFiles
                 ? "Share PDF opens your share menu with the receipt PDF attached: choose WhatsApp, then the customer."
                 : "This browser can't attach files to WhatsApp directly. Send PDF downloads the receipt and opens the customer's WhatsApp chat: attach the PDF there with the clip icon."}
-          </p>
+          </p> */}
+          {pdfError && <p className="rounded-xl border border-line bg-bg/40 p-3 text-xs leading-relaxed text-muted">The PDF could not be made on this device. Send WhatsApp still sends the receipt as a message.</p>}
           <Field
             label="WhatsApp number"
             htmlFor="wa-phone"
-            required={!shareFiles}
+            required
             error={touched && !number ? "Enter a valid mobile number, e.g. 98450 12345" : undefined}
-            hint={shareFiles ? "Used by Text only. With Share PDF you pick the contact in WhatsApp." : "10-digit numbers get +91 added."}
+            hint={!order.customerPhone && !customer?.phone ? "No number saved for this customer. Type one to send." : "10-digit numbers get +91 added."}
           >
             <Input id="wa-phone" type="tel" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="98450 12345" error={touched && !number} />
           </Field>
-          <Field label="Message with the PDF" htmlFor="wa-text" hint="You can edit it.">
+          {/* <Field label="Message with the PDF" htmlFor="wa-text" hint="You can edit it.">
             <Textarea id="wa-text" rows={3} value={text} onChange={(e) => setText(e.target.value)} className={cn("text-sm")} />
+          </Field> */}
+          <Field label="Message" htmlFor="wa-text" hint="You can edit it. WhatsApp opens on this number with the text ready; press Send there.">
+            <Textarea id="wa-text" rows={9} value={text} onChange={(e) => setText(e.target.value)} className={cn("font-mono text-xs")} />
           </Field>
         </form>
         {/* The receipt the PDF is made from: same layout as the printed one, kept off screen. */}

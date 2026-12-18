@@ -3,7 +3,7 @@
 import { Printer } from "lucide-react";
 import { createPortal } from "react-dom";
 import { Button, Modal } from "@/components/ui";
-import { Barcode } from "@/components/ui/Barcode";
+// import { Barcode } from "@/components/ui/Barcode";
 import { useCurrency } from "@/hooks/useCurrency";
 import { useSettingsStore } from "@/store/settings";
 import type { Order } from "@/types";
@@ -80,7 +80,8 @@ export function Receipt({ order }: { order: Order }) {
       </div>
 
       <div className="mt-3 border-t border-dashed border-black pt-3 text-center">
-        <Barcode value={order.number} height={36} />
+        {/* Barcode hidden on the receipt and its PDF. */}
+        {/* <Barcode value={order.number} height={36} /> */}
         <p className="mt-2">Thank you for shopping with us!</p>
         <p className="text-[10px]">Exchange within 7 days with this receipt. Unworn items only.</p>
       </div>
