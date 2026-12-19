@@ -125,7 +125,7 @@ export function ProductDetail() {
           <Link href="/products" className="mb-2 inline-flex items-center gap-1.5 text-xs text-muted hover:text-accent">
             <ArrowLeft className="h-3.5 w-3.5" /> All products
           </Link>
-          <h1 className="truncate text-2xl font-semibold tracking-tight text-fg sm:text-[28px]">{product.name}</h1>
+          <h1 className="truncate text-2xl font-semibold tracking-tight text-fg sm:text-[1.75rem]">{product.name}</h1>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <span className="font-mono text-xs text-muted">{product.sku}</span>
             {/* Phase 1: drafts removed.

@@ -71,6 +71,11 @@ html[data-theme="light"] input[type="date"]::-webkit-calendar-picker-indicator {
   filter: none;
 }
 
+html {
+  /* Scale the whole console down (~84% zoom) so every page fits more content comfortably. */
+  font-size: 13.5px;
+}
+
 html,
 body {
   background: var(--color-bg);
@@ -145,6 +150,9 @@ html[data-reduce-motion="true"] *::after {
 }
 
 @media print {
+  html {
+    font-size: 16px;
+  }
   body {
     background: #fff !important;
     color: #000 !important;

@@ -38,7 +38,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
     <div className="min-h-screen">
       <Sidebar />
       <Topbar />
-      <main className={cn("min-h-screen pt-16 transition-[padding] duration-300", collapsed ? "lg:pl-[76px]" : "lg:pl-64")}>
+      <main className={cn("min-h-screen pt-16 transition-[padding] duration-300", collapsed ? "lg:pl-[4.75rem]" : "lg:pl-64")}>
         <div className="mx-auto w-full max-w-[1600px] px-4 py-6 sm:px-6 lg:px-8">
           <Breadcrumbs />
           {/* {children} — screens now wait for the store data from the server */}

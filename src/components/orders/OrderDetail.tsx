@@ -100,7 +100,7 @@ export function OrderDetail() {
             <ArrowLeft className="h-3.5 w-3.5" /> {order.channel === "pos" ? "POS orders" : "Online orders"}
           </Link>
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="font-mono text-2xl font-semibold tracking-tight text-fg sm:text-[28px]">
+            <h1 className="font-mono text-2xl font-semibold tracking-tight text-fg sm:text-[1.75rem]">
               {order.number}
             </h1>
             <StatusBadge status={order.status} />

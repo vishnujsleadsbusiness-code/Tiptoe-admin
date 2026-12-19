@@ -17,7 +17,7 @@ export function Topbar() {
     <header
       className={cn(
         "fixed right-0 top-0 z-30 flex h-16 items-center gap-3 border-b border-line bg-bg/80 px-4 backdrop-blur-xl transition-[left] duration-300 sm:px-6 no-print",
-        collapsed ? "left-0 lg:left-[76px]" : "left-0 lg:left-64",
+        collapsed ? "left-0 lg:left-[4.75rem]" : "left-0 lg:left-64",
       )}
     >
       <button

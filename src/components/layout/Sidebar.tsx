@@ -76,7 +76,7 @@ function NavContent({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?
                         />
                       )}
                       {active && <span className="absolute -left-3 top-2 bottom-2 w-1 rounded-r-full bg-accent" />}
-                      <Icon className={cn("relative h-[18px] w-[18px] shrink-0", active ? "text-accent" : "group-hover:text-fg")} />
+                      <Icon className={cn("relative h-[1.125rem] w-[1.125rem] shrink-0", active ? "text-accent" : "group-hover:text-fg")} />
                       {!collapsed && <span className="relative flex-1 truncate">{item.label}</span>}
                       {badge > 0 &&
                         (collapsed ? (
@@ -102,7 +102,7 @@ function NavContent({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?
             collapsed && "justify-center px-0",
           )}
         >
-          <LogOut className="h-[18px] w-[18px]" />
+          <LogOut className="h-[1.125rem] w-[1.125rem]" />
           {!collapsed && "Logout"}
         </button>
       </div>
@@ -127,7 +127,7 @@ export function Sidebar() {
       <aside
         className={cn(
           "fixed inset-y-0 left-0 z-40 hidden flex-col border-r border-line bg-sidebar transition-[width] duration-300 ease-out lg:flex no-print",
-          collapsed ? "w-[76px]" : "w-64",
+          collapsed ? "w-[4.75rem]" : "w-64",
         )}
       >
         <div className={cn("flex h-16 items-center border-b border-line px-4", collapsed ? "justify-center" : "justify-between")}>
