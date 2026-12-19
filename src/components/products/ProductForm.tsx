@@ -177,6 +177,7 @@ export function ProductForm({ product }: { product?: Product }) {
     register,
     handleSubmit,
     setValue,
+    reset,
     control,
     formState: { errors, isSubmitting, isSubmitted },
   } = useForm<FormValues>({
@@ -305,9 +306,12 @@ export function ProductForm({ product }: { product?: Product }) {
     );
     setTimeout(() => totalStockRef.current?.focus(), 0);
   };
-  const selling = Number.isFinite(discountPrice) && discountPrice ? discountPrice : Number.isFinite(price) ? price : 0;
+  const numPrice = typeof price === "number" ? price : price === "" || price == null ? NaN : Number(price);
+  const numDiscount = typeof discountPrice === "number" ? discountPrice : discountPrice === "" || discountPrice == null ? NaN : Number(discountPrice);
+  const numCost = typeof costPrice === "number" ? costPrice : costPrice === "" || costPrice == null ? NaN : Number(costPrice);
+  const selling = Number.isFinite(numDiscount) && numDiscount ? numDiscount : Number.isFinite(numPrice) ? numPrice : 0;
   const taxAmount = (selling * (Number.isFinite(taxPercent) ? taxPercent : 0)) / 100;
-  const cost = Number.isFinite(costPrice) && costPrice > 0 ? costPrice : 0;
+  const cost = Number.isFinite(numCost) && numCost > 0 ? numCost : 0;
   const profit = selling - cost;
   const margin = selling > 0 && cost > 0 ? (profit / selling) * 100 : 0;
 
@@ -421,8 +425,46 @@ export function ProductForm({ product }: { product?: Product }) {
       const id = uid("prd_");
       addProduct({ ...payload, id, sold: 0, rating: 0, createdAt: now, updatedAt: now });
       logActivity("product", `Product “${payload.name}” was created`);
-      toast.success("Product created", `${payload.name} is now live.`);
-      router.push(`/products/${id}`);
+      toast.success("Product created successfully", `${payload.name} is now live.`, { position: "top" });
+      reset({
+        name: "",
+        slug: "",
+        sku: suggestSku(useProductStore.getState().items),
+        brandId: "",
+        categoryId: "",
+        description: "",
+        costPrice: "" as unknown as number,
+        price: "" as unknown as number,
+        discountPrice: undefined,
+        taxPercent: 0,
+        lowStockThreshold: 10,
+        material: "",
+        gender: "Men",
+        shoeType: "",
+        status: "published",
+        active: true,
+        featured: false,
+        newArrival: true,
+        bestSeller: false,
+      });
+      setImages([]);
+      setThumbnail("");
+      setModel(null);
+      setModelUrl("");
+      setModelError(null);
+      setSizes([]);
+      setManualStock(0);
+      setSizeOnlyStock({});
+      setStandaloneColors([]);
+      setColorOnlyStock({});
+      setVariantStock({});
+      setCustomColors([]);
+      setNewColor({ name: "", hex: "#2563EB" });
+      setHexText("#2563EB");
+      setNewColorError(null);
+      setSlugTouched(false);
+      setAttempted(false);
+      window.scrollTo({ top: 0, behavior: "smooth" });
     }
   };
 
@@ -552,10 +594,38 @@ export function ProductForm({ product }: { product?: Product }) {
             <CardBody>
               <div className="grid gap-5 sm:grid-cols-2" /* was sm:grid-cols-3 with Discount price (and sm:grid-cols-2 xl:grid-cols-4 with the GST dropdown) */>
                 <Field label="Original price" htmlFor="costPrice" error={errors.costPrice?.message} hint="What you paid per pair" required>
-                  <Input id="costPrice" type="number" min={0} step="1" prefix="₹" placeholder="0" error={!!errors.costPrice} {...register("costPrice", { valueAsNumber: true })} />
+                  <Input
+                    id="costPrice"
+                    type="text"
+                    inputMode="decimal"
+                    autoComplete="off"
+                    prefix="₹"
+                    placeholder="0"
+                    error={!!errors.costPrice}
+                    {...register("costPrice", {
+                      setValueAs: (v) => (v === "" || v === null || v === undefined ? NaN : Number(v)),
+                      onChange: (e) => {
+                        e.target.value = e.target.value.replace(/[^\d.]/g, "").replace(/(\..*)\./g, "$1");
+                      },
+                    })}
+                  />
                 </Field>
                 <Field label="Sale price" htmlFor="price" error={errors.price?.message} hint="MRP shown to customers" required>
-                  <Input id="price" type="number" min={0} step="1" prefix="₹" placeholder="0" error={!!errors.price} {...register("price", { valueAsNumber: true })} />
+                  <Input
+                    id="price"
+                    type="text"
+                    inputMode="decimal"
+                    autoComplete="off"
+                    prefix="₹"
+                    placeholder="0"
+                    error={!!errors.price}
+                    {...register("price", {
+                      setValueAs: (v) => (v === "" || v === null || v === undefined ? NaN : Number(v)),
+                      onChange: (e) => {
+                        e.target.value = e.target.value.replace(/[^\d.]/g, "").replace(/(\..*)\./g, "$1");
+                      },
+                    })}
+                  />
                 </Field>
                 {/* Discount price removed (not needed). New products have no discount; the sale price is the selling price.
                 <Field label="Discount price" htmlFor="discountPrice" error={errors.discountPrice?.message} hint="Leave empty for no discount">
@@ -738,17 +808,34 @@ export function ProductForm({ product }: { product?: Product }) {
                     <Input
                       ref={totalStockRef}
                       id="totalStock"
-                      type="number"
-                      min={0}
-                      step="1"
-                      value={manualStock}
-                      onChange={(e) => setManualStock(Math.max(0, Math.floor(Number(e.target.value) || 0)))}
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="off"
+                      placeholder="0"
+                      value={manualStock === 0 ? "" : String(manualStock)}
+                      onChange={(e) => {
+                        const d = e.target.value.replace(/\D/g, "");
+                        setManualStock(d ? Number(d) : 0);
+                      }}
                       aria-label="Total stock"
                     />
                   )}
                 </Field>
                 <Field label="Low stock threshold" htmlFor="lowStockThreshold" error={errors.lowStockThreshold?.message} required>
-                  <Input id="lowStockThreshold" type="number" min={0} error={!!errors.lowStockThreshold} {...register("lowStockThreshold", { valueAsNumber: true })} />
+                  <Input
+                    id="lowStockThreshold"
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    placeholder="10"
+                    error={!!errors.lowStockThreshold}
+                    {...register("lowStockThreshold", {
+                      setValueAs: (v) => (v === "" || v === null || v === undefined ? NaN : Number(v)),
+                      onChange: (e) => {
+                        e.target.value = e.target.value.replace(/\D/g, "");
+                      },
+                    })}
+                  />
                 </Field>
               </div>
 
@@ -1038,12 +1125,16 @@ function StockInput({ label, value, onChange, swatch }: { label: string; value: 
       {swatch && <span className="h-3 w-3 shrink-0 rounded-full border border-white/20" style={{ background: swatch }} />}
       <span className="min-w-6 max-w-[55%] truncate text-xs font-medium text-muted" title={label}>{label}</span>
       <input
-        type="number"
-        min={0}
-        value={value}
-        onChange={(e) => onChange(Math.max(0, Math.floor(Number(e.target.value) || 0)))}
-        // Spinner arrows hidden so the number has the full width (was cut to 2 digits on small laptops).
-        className="h-7 w-full min-w-[5ch] flex-1 bg-transparent text-right text-sm tabular-nums text-fg [appearance:textfield] focus:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+        type="text"
+        inputMode="numeric"
+        autoComplete="off"
+        placeholder="0"
+        value={value === 0 ? "" : String(value)}
+        onChange={(e) => {
+          const d = e.target.value.replace(/\D/g, "");
+          onChange(d ? Number(d) : 0);
+        }}
+        className="h-7 w-full min-w-[5ch] flex-1 bg-transparent text-right text-sm tabular-nums text-fg placeholder:text-subtle focus:outline-none"
         aria-label={`Stock for ${label}`}
       />
     </label>

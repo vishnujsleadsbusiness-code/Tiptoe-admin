@@ -28,12 +28,14 @@ export const useUIStore = create<UIState>()(
 /* ---------------- Toasts ---------------- */
 
 export type ToastType = "success" | "error" | "info" | "warning";
+export type ToastPosition = "bottom" | "top";
 
 export interface Toast {
   id: string;
   type: ToastType;
   title: string;
   description?: string;
+  position?: ToastPosition;
 }
 
 interface ToastState {
@@ -53,8 +55,12 @@ export const useToastStore = create<ToastState>()((set, get) => ({
 }));
 
 export const toast = {
-  success: (title: string, description?: string) => useToastStore.getState().push({ type: "success", title, description }),
-  error: (title: string, description?: string) => useToastStore.getState().push({ type: "error", title, description }),
-  info: (title: string, description?: string) => useToastStore.getState().push({ type: "info", title, description }),
-  warning: (title: string, description?: string) => useToastStore.getState().push({ type: "warning", title, description }),
+  success: (title: string, description?: string, opts?: { position?: ToastPosition }) =>
+    useToastStore.getState().push({ type: "success", title, description, ...opts }),
+  error: (title: string, description?: string, opts?: { position?: ToastPosition }) =>
+    useToastStore.getState().push({ type: "error", title, description, ...opts }),
+  info: (title: string, description?: string, opts?: { position?: ToastPosition }) =>
+    useToastStore.getState().push({ type: "info", title, description, ...opts }),
+  warning: (title: string, description?: string, opts?: { position?: ToastPosition }) =>
+    useToastStore.getState().push({ type: "warning", title, description, ...opts }),
 };
