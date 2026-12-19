@@ -99,13 +99,21 @@ export function SaleItems({ totals, className }: { totals: PosTotals; onHold?: (
                         <p className="truncate text-sm font-medium text-fg">{product.name}</p>
                         <p className="flex flex-wrap items-center gap-x-1.5 text-[11px] text-subtle">
                           <span className="font-mono">{product.sku}</span>
-                          <span>·</span>
-                          <span>Size {line.size}</span>
-                          <span>·</span>
-                          <span className="inline-flex items-center gap-1">
-                            {color && <ColorDot hex={color.hex} className="h-2.5 w-2.5 border-line" />}
-                            {line.color}
-                          </span>
+                          {line.size && (
+                            <>
+                              <span>·</span>
+                              <span>Size {line.size}</span>
+                            </>
+                          )}
+                          {line.color && (
+                            <>
+                              <span>·</span>
+                              <span className="inline-flex items-center gap-1">
+                                {color && <ColorDot hex={color.hex} className="h-2.5 w-2.5 border-line" />}
+                                {line.color}
+                              </span>
+                            </>
+                          )}
                         </p>
                       </div>
                     </div>

@@ -11,15 +11,40 @@ import { useProductStore } from "@/store/entities";
 import { toast } from "@/store/ui";
 import type { Product, StockAdjustmentType } from "@/types";
 import { cn } from "@/utils/cn";
-import { colorsForSize, variantQty } from "@/utils/variants";
+import { colorsForSize, isTotalOnlyStock, variantQty } from "@/utils/variants";
 import { sortSizes, type AdjustTarget } from "./stock";
+
+type VariantKind = "total" | "size" | "color";
+
+/** Available variant kinds for a product. */
+function availableKinds(p: Product | undefined): VariantKind[] {
+  if (!p) return ["total"];
+  const kinds: VariantKind[] = [];
+  if (p.sizes.length > 0) kinds.push("size");
+  if (p.colors.length > 0) kinds.push("color");
+  if (!kinds.length || isTotalOnlyStock(p)) kinds.push("total");
+  return kinds;
+}
+
+function defaultKindFor(p: Product | undefined, preferred?: VariantKind): VariantKind {
+  const kinds = availableKinds(p);
+  if (preferred && kinds.includes(preferred)) return preferred;
+  if (p && !p.sizes.length && !p.colors.length) return "total";
+  if (p && isTotalOnlyStock(p) && p.stock > 0) return "total";
+  return kinds[0] ?? "total";
+}
+
+function firstKeyFor(p: Product | undefined, kind: VariantKind) {
+  if (!p || kind === "total") return "";
+  return (kind === "size" ? sortSizes(p.sizes)[0] : p.colors[0]?.name) ?? "";
+}
 
 /**
  * Products with stock per size + colour: after the size (or colour) comes the colour (or size).
  * Returns the choices for that second step, with their stock.
  */
-function secondOptions(p: Product | undefined, kind: "size" | "color", key: string) {
-  if (!p?.variantStock) return [];
+function secondOptions(p: Product | undefined, kind: VariantKind, key: string) {
+  if (!p?.variantStock || kind === "total") return [];
   if (kind === "size") return colorsForSize(p, key).map((c) => ({ key: c.name, label: c.name, hex: c.hex as string | undefined, qty: variantQty(p, key, c.name) }));
   return sortSizes(p.sizes)
     .filter((sz) => key in (p.variantStock![sz] ?? {}))
@@ -27,7 +52,7 @@ function secondOptions(p: Product | undefined, kind: "size" | "color", key: stri
 }
 
 /** Size and colour picked, for products with stock per size + colour. */
-function resolveVariant(p: Product | undefined, kind: "size" | "color", key: string, second: string) {
+function resolveVariant(p: Product | undefined, kind: VariantKind, key: string, second: string) {
   const opts = secondOptions(p, kind, key);
   const sec = opts.some((o) => o.key === second) ? second : (opts[0]?.key ?? "");
   return kind === "size" ? { size: key, color: sec } : { size: sec, color: key };
@@ -58,19 +83,16 @@ export function StockAdjustForm({ target, onDone }: StockAdjustFormProps) {
   const sorted = useMemo(() => [...products].sort((a, b) => a.name.localeCompare(b.name)), [products]);
 
   const initialProduct = products.find((p) => p.id === target?.productId) ?? sorted[0];
-  const initialKind = target?.variantKind ?? "size";
-  const initialKey =
-    target?.variantKey ??
-    (initialProduct ? (initialKind === "size" ? sortSizes(initialProduct.sizes)[0] : initialProduct.colors[0]?.name) : "") ??
-    "";
+  const initialKind = defaultKindFor(initialProduct, target?.variantKind);
+  const initialKey = target?.variantKey ?? firstKeyFor(initialProduct, initialKind);
 
   const schema = useMemo(
     () =>
       z
         .object({
           productId: z.string().min(1, "Select a product"),
-          variantKind: z.enum(["size", "color"]),
-          variantKey: z.string().min(1, "Select a variant"),
+          variantKind: z.enum(["total", "size", "color"]),
+          variantKey: z.string(),
           second: z.string(),
           type: z.enum(["add", "remove", "set"]),
           quantity: z
@@ -81,14 +103,23 @@ export function StockAdjustForm({ target, onDone }: StockAdjustFormProps) {
           reason: z.string().trim().min(3, "Please provide a reason").max(120, "Keep it under 120 characters"),
         })
         .superRefine((v, ctx) => {
+          if (v.variantKind !== "total" && !v.variantKey) {
+            ctx.addIssue({ code: "custom", path: ["variantKey"], message: "Select a variant" });
+          }
           if (v.type !== "set" && v.quantity < 1) {
             ctx.addIssue({ code: "custom", path: ["quantity"], message: "Quantity must be at least 1" });
           }
           if (v.type === "remove") {
             const p = products.find((x) => x.id === v.productId);
-            // const current = p ? ((v.variantKind === "size" ? p.sizeStock : p.colorStock)[v.variantKey] ?? 0) : 0;
             const rv = resolveVariant(p, v.variantKind, v.variantKey, v.second);
-            const current = !p ? 0 : p.variantStock ? variantQty(p, rv.size, rv.color) : ((v.variantKind === "size" ? p.sizeStock : p.colorStock)[v.variantKey] ?? 0);
+            const hasSecond = secondOptions(p, v.variantKind, v.variantKey).length > 0;
+            const current = !p
+              ? 0
+              : v.variantKind === "total"
+                ? p.stock
+                : hasSecond
+                  ? variantQty(p, rv.size, rv.color)
+                  : ((v.variantKind === "size" ? p.sizeStock : p.colorStock)[v.variantKey] ?? 0);
             if (v.quantity > current) {
               ctx.addIssue({ code: "custom", path: ["quantity"], message: `Only ${current} units available to remove` });
             }
@@ -123,46 +154,62 @@ export function StockAdjustForm({ target, onDone }: StockAdjustFormProps) {
     name: ["productId", "variantKind", "variantKey", "type", "quantity", "second"],
   });
   const product = products.find((p) => p.id === productId);
+  const kinds = availableKinds(product);
 
   const variants = useMemo(() => {
-    if (!product) return [];
+    if (!product || variantKind === "total") return [];
     if (variantKind === "size") return sortSizes(product.sizes).map((s) => ({ key: s, label: `Size ${s}`, qty: product.sizeStock[s] ?? 0, hex: undefined as string | undefined }));
     return product.colors.map((c) => ({ key: c.name, label: c.name, qty: product.colorStock[c.name] ?? 0, hex: c.hex as string | undefined }));
   }, [product, variantKind]);
 
-  // const current = variants.find((v) => v.key === variantKey)?.qty ?? 0;
-  const isVariant = !!product?.variantStock;
   const seconds = secondOptions(product, variantKind, variantKey);
+  const needsSecond = variantKind !== "total" && seconds.length > 0;
   const picked = resolveVariant(product, variantKind, variantKey, second);
-  const current = isVariant && product ? variantQty(product, picked.size, picked.color) : (variants.find((v) => v.key === variantKey)?.qty ?? 0);
+  const current = !product
+    ? 0
+    : variantKind === "total"
+      ? product.stock
+      : needsSecond
+        ? variantQty(product, picked.size, picked.color)
+        : (variants.find((v) => v.key === variantKey)?.qty ?? 0);
   const q = Number.isFinite(quantity) ? quantity : 0;
   const next = type === "add" ? current + q : type === "remove" ? Math.max(0, current - q) : q;
 
-  const pickFirstVariant = (pid: string, kind: "size" | "color") => {
+  const pickProductDefaults = (pid: string, preferredKind?: VariantKind) => {
     const p = products.find((x) => x.id === pid);
-    const first = p ? (kind === "size" ? sortSizes(p.sizes)[0] : p.colors[0]?.name) : "";
-    setValue("variantKey", first ?? "", { shouldValidate: false });
+    const k = defaultKindFor(p, preferredKind);
+    setValue("variantKind", k, { shouldValidate: false });
+    setValue("variantKey", firstKeyFor(p, k), { shouldValidate: false });
+    setValue("second", "", { shouldValidate: false });
   };
 
   const onSubmit = async (v: Values) => {
-    // const res = await adjustStock({ ...v, reason: v.reason.trim() });
     const pv = products.find((x) => x.id === v.productId);
-    const rv = resolveVariant(pv, v.variantKind, v.variantKey, v.second);
     const base = { productId: v.productId, type: v.type, quantity: v.quantity, reason: v.reason.trim() };
-    if (pv?.variantStock && (!rv.size || !rv.color)) {
+    if (v.variantKind === "total") {
+      const res = await adjustStock({ ...base, variantKind: "total", variantKey: "" });
+      if (!res.ok) {
+        toast.error("Adjustment failed", res.error);
+        return;
+      }
+      toast.success("Stock updated", `${pv?.name ?? "Product"} · total stock: ${res.before} → ${res.after}`);
+      onDone();
+      return;
+    }
+    const secOpts = secondOptions(pv, v.variantKind, v.variantKey);
+    const rv = resolveVariant(pv, v.variantKind, v.variantKey, v.second);
+    if (secOpts.length > 0 && (!rv.size || !rv.color)) {
       toast.error("Adjustment failed", "Choose a size and a colour");
       return;
     }
     const res = await adjustStock(
-      pv?.variantStock ? { ...base, variantKind: "size", variantKey: rv.size, color: rv.color } : { ...base, variantKind: v.variantKind, variantKey: v.variantKey },
+      secOpts.length > 0 ? { ...base, variantKind: "size", variantKey: rv.size, color: rv.color } : { ...base, variantKind: v.variantKind, variantKey: v.variantKey },
     );
     if (!res.ok) {
       toast.error("Adjustment failed", res.error);
       return;
     }
-    const p = products.find((x) => x.id === v.productId);
-    // toast.success("Stock updated", `${p?.name ?? "Product"} · ${v.variantKind} ${v.variantKey}: ${res.before} → ${res.after}`);
-    toast.success("Stock updated", `${p?.name ?? "Product"} · ${p?.variantStock ? `size ${rv.size} · ${rv.color}` : `${v.variantKind} ${v.variantKey}`}: ${res.before} → ${res.after}`);
+    toast.success("Stock updated", `${pv?.name ?? "Product"} · ${secOpts.length > 0 ? `size ${rv.size} · ${rv.color}` : `${v.variantKind} ${v.variantKey}`}: ${res.before} → ${res.after}`);
     onDone();
   };
 
@@ -180,51 +227,60 @@ export function StockAdjustForm({ target, onDone }: StockAdjustFormProps) {
               id="adj-product"
               error={!!errors.productId}
               options={sorted.map((p) => ({ label: `${p.name} · ${p.sku} (${p.stock} units)`, value: p.id }))}
-              {...register("productId", { onChange: (e) => pickFirstVariant(e.target.value, variantKind) })}
+              {...register("productId", { onChange: (e) => pickProductDefaults(e.target.value, variantKind) })}
             />
           </div>
         </div>
       </Field>
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Variant type" required>
-          <Controller
-            control={control}
-            name="variantKind"
-            render={({ field }) => (
-              <div className="grid grid-cols-2 gap-1 rounded-xl border border-line bg-bg/60 p-1">
-                {(["size", "color"] as const).map((k) => (
-                  <button
-                    key={k}
-                    type="button"
-                    onClick={() => {
-                      field.onChange(k);
-                      pickFirstVariant(productId, k);
-                    }}
-                    aria-pressed={field.value === k}
-                    className={cn(
-                      "h-8 cursor-pointer rounded-lg text-xs font-medium capitalize transition-colors",
-                      field.value === k ? "bg-accent text-accent-fg" : "text-muted hover:text-fg",
-                    )}
-                  >
-                    {k}-wise
-                  </button>
-                ))}
-              </div>
-            )}
-          />
-        </Field>
-        <Field label={variantKind === "size" ? "Size" : "Color"} htmlFor="adj-variant" error={errors.variantKey?.message} required>
-          <Select
-            id="adj-variant"
-            error={!!errors.variantKey}
-            options={variants.map((v) => ({ label: `${v.label} — ${v.qty} in stock`, value: v.key }))}
-            {...register("variantKey")}
-          />
-        </Field>
-      </div>
+      {kinds.length > 1 || variantKind !== "total" ? (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Stock target" required>
+            <Controller
+              control={control}
+              name="variantKind"
+              render={({ field }) => (
+                <div className={cn("grid gap-1 rounded-xl border border-line bg-bg/60 p-1", kinds.length === 3 ? "grid-cols-3" : kinds.length === 2 ? "grid-cols-2" : "grid-cols-1")}>
+                  {kinds.map((k) => (
+                    <button
+                      key={k}
+                      type="button"
+                      onClick={() => {
+                        field.onChange(k);
+                        setValue("variantKey", firstKeyFor(product, k), { shouldValidate: false });
+                        setValue("second", "", { shouldValidate: false });
+                      }}
+                      aria-pressed={field.value === k}
+                      className={cn(
+                        "h-8 cursor-pointer rounded-lg text-xs font-medium capitalize transition-colors",
+                        field.value === k ? "bg-accent text-accent-fg" : "text-muted hover:text-fg",
+                      )}
+                    >
+                      {k === "total" ? "Total" : `${k}-wise`}
+                    </button>
+                  ))}
+                </div>
+              )}
+            />
+          </Field>
+          {variantKind !== "total" && (
+            <Field label={variantKind === "size" ? "Size" : "Color"} htmlFor="adj-variant" error={errors.variantKey?.message} required>
+              <Select
+                id="adj-variant"
+                error={!!errors.variantKey}
+                options={variants.map((v) => ({ label: `${v.label} — ${v.qty} in stock`, value: v.key }))}
+                {...register("variantKey")}
+              />
+            </Field>
+          )}
+        </div>
+      ) : (
+        <p className="rounded-xl border border-line bg-bg/40 px-3 py-2 text-xs text-muted">
+          Adjusting <span className="font-semibold text-fg">total stock</span> directly (no sizes or colours configured for this product).
+        </p>
+      )}
 
-      {variants.length > 0 && (
+      {variantKind !== "total" && variants.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
           {variants.map((v) => (
             <button
@@ -245,7 +301,7 @@ export function StockAdjustForm({ target, onDone }: StockAdjustFormProps) {
       )}
 
       {/* Stock per size + colour: pick the colour of the size (or the size of the colour). */}
-      {isVariant && (
+      {needsSecond && (
         <Field label={variantKind === "size" ? "Colour" : "Size"} htmlFor="adj-second" required>
           <Select
             id="adj-second"

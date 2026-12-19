@@ -5,7 +5,7 @@ import { AlertTriangle, CheckCircle2, PackagePlus, SlidersHorizontal } from "luc
 import Link from "next/link";
 import { useMemo } from "react";
 import { Button, EmptyState, Img, Skeleton, StatusBadge } from "@/components/ui";
-import { colorsForSize } from "@/utils/variants";
+import { colorsForSize, isTotalOnlyStock } from "@/utils/variants";
 import { adjustStockMany } from "@/store/actions"; // was adjustStock (one size per call)
 import { toast } from "@/store/ui";
 import type { Category, Product } from "@/types";
@@ -25,19 +25,44 @@ export function LowStockAlerts({ products, categories, loading, onAdjust }: LowS
     [products],
   );
 
-  const restock = async (p: Product, perSize: number) => {
+  const restock = async (p: Product, qty: number) => {
     const sizes = sortSizes(p.sizes);
-    // Every size in one save.
+    const totalOnly = (!sizes.length && !p.colors.length) || (isTotalOnlyStock(p) && p.stock > 0);
+    if (totalOnly) {
+      const res = await adjustStockMany([
+        { productId: p.id, variantKind: "total", variantKey: "", type: "add", quantity: qty, reason: "Quick restock from low-stock alerts" },
+      ]);
+      if (!res.ok) return toast.error("Restock failed", res.error);
+      toast.success("Restocked", `${p.name}: +${qty} units added to total stock.`);
+      return;
+    }
+    if (!sizes.length && p.colors.length > 0) {
+      const res = await adjustStockMany(
+        p.colors.map((c) => ({ productId: p.id, variantKind: "color" as const, variantKey: c.name, type: "add" as const, quantity: qty, reason: "Quick restock from low-stock alerts" })),
+      );
+      if (!res.ok) return toast.error("Restock failed", res.error);
+      toast.success("Restocked", `${p.name}: +${qty} units across ${p.colors.length} colours (+${qty * p.colors.length} total).`);
+      return;
+    }
     const res = await adjustStockMany(
-      // sizes.map((s) => ({ productId: p.id, variantKind: "size" as const, variantKey: s, type: "add" as const, quantity: perSize, reason: "Quick restock from low-stock alerts" })),
-      // Stock per size + colour: the pairs go to the first colour of each size.
-      sizes.map((s) => ({ productId: p.id, variantKind: "size" as const, variantKey: s, color: p.variantStock ? colorsForSize(p, s)[0]?.name : undefined, type: "add" as const, quantity: perSize, reason: "Quick restock from low-stock alerts" })),
+      sizes.map((s) => {
+        const sizeColors = p.variantStock ? colorsForSize(p, s) : [];
+        return {
+          productId: p.id,
+          variantKind: "size" as const,
+          variantKey: s,
+          color: sizeColors[0]?.name,
+          type: "add" as const,
+          quantity: qty,
+          reason: "Quick restock from low-stock alerts",
+        };
+      }),
     );
     if (!res.ok) {
       toast.error("Restock failed", res.error);
       return;
     }
-    toast.success("Restocked", `${p.name}: +${perSize} units across ${sizes.length} sizes (+${perSize * sizes.length} total).`);
+    toast.success("Restocked", `${p.name}: +${qty} units across ${sizes.length} sizes (+${qty * sizes.length} total).`);
   };
 
   if (loading) {
@@ -111,12 +136,24 @@ export function LowStockAlerts({ products, categories, loading, onAdjust }: LowS
               </div>
             </div>
             <div className="mt-4 flex flex-wrap gap-2 border-t border-line pt-4">
-              <Button size="sm" variant="success" icon={<PackagePlus className="h-3.5 w-3.5" />} onClick={() => restock(p, 5)}>
-                +5 / size
-              </Button>
-              <Button size="sm" variant="secondary" icon={<PackagePlus className="h-3.5 w-3.5" />} onClick={() => restock(p, 10)}>
-                +10 / size
-              </Button>
+              {(() => {
+                const unitLabel =
+                  (!p.sizes.length && !p.colors.length) || (isTotalOnlyStock(p) && p.stock > 0)
+                    ? ""
+                    : p.sizes.length > 0
+                      ? " / size"
+                      : " / colour";
+                return (
+                  <>
+                    <Button size="sm" variant="success" icon={<PackagePlus className="h-3.5 w-3.5" />} onClick={() => restock(p, 5)}>
+                      +5{unitLabel}
+                    </Button>
+                    <Button size="sm" variant="secondary" icon={<PackagePlus className="h-3.5 w-3.5" />} onClick={() => restock(p, 10)}>
+                      +10{unitLabel}
+                    </Button>
+                  </>
+                );
+              })()}
               <Button size="sm" variant="ghost" className="ml-auto" icon={<SlidersHorizontal className="h-3.5 w-3.5" />} onClick={() => onAdjust({ productId: p.id })}>
                 Custom adjust
               </Button>

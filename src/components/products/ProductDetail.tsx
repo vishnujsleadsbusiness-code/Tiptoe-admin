@@ -39,6 +39,7 @@ import { useCurrency } from "@/hooks/useCurrency";
 import { saleLines } from "@/lib/analytics";
 import { useBrandStore, useCategoryStore, useOrderStore, useProductStore, useReviewStore } from "@/store/entities";
 import { cn } from "@/utils/cn";
+import { isTotalOnlyStock } from "@/utils/variants";
 import { formatDate, formatNumber, timeAgo } from "@/utils/format";
 import { ModelPreview } from "./ModelViewer";
 import { STOCK_LABEL, stockLevel, unitMargin, unitProfit, useProductActions } from "./productUtils";
@@ -107,9 +108,10 @@ export function ProductDetail() {
 
   const brand = brands.find((b) => b.id === product.brandId);
   const category = categories.find((c) => c.id === product.categoryId);
-  const gallery = product.images.length ? product.images : [product.thumbnail];
-  const current = gallery[Math.min(activeImage, gallery.length - 1)];
+  const gallery = product.images.length ? product.images : product.thumbnail ? [product.thumbnail] : [];
+  const current = gallery[Math.min(activeImage, Math.max(0, gallery.length - 1))];
   const lvl = stockLevel(product);
+  const totalOnly = isTotalOnlyStock(product);
   const selling = product.discountPrice ?? product.price;
   // const tax = (selling * product.taxPercent) / 100; // GST is now picked on the POS, not per product
   const maxSize = Math.max(1, ...product.sizes.map((s) => product.sizeStock[s] ?? 0));
@@ -250,10 +252,19 @@ export function ProductDetail() {
             action={<Badge tone={lvl === "in" ? "accent" : lvl === "low" ? "warning" : "danger"}>{product.stock} total</Badge>}
           />
           <CardBody className="space-y-2.5">
-            {product.sizes.map((s) => {
-              const qty = product.sizeStock[s] ?? 0;
-              return <StockBar key={s} label={`Size ${s}`} qty={qty} max={maxSize} />;
-            })}
+            {product.sizes.length === 0 ? (
+              <p className="text-xs text-subtle">No sizes set — tracked by total stock ({product.stock} units).</p>
+            ) : (
+              <>
+                {totalOnly && product.stock > 0 && (
+                  <p className="text-xs text-subtle">Tracked by total stock ({product.stock} units) — per-size counts are not set.</p>
+                )}
+                {product.sizes.map((s) => {
+                  const qty = product.sizeStock[s] ?? 0;
+                  return <StockBar key={s} label={`Size ${s}`} qty={qty} max={maxSize} />;
+                })}
+              </>
+            )}
             <ButtonLink href={`/inventory?product=${product.id}`} variant="outline" size="sm" className="mt-3">
               Adjust stock
             </ButtonLink>
@@ -262,11 +273,15 @@ export function ProductDetail() {
 
         {/* Stock by color */}
         <Card>
-          <CardHeader title="Stock by color" description={`${product.colors.length} colorways`} />
+          <CardHeader title="Stock by color" description={product.colors.length ? `${product.colors.length} colorways` : "Optional"} />
           <CardBody className="space-y-2.5">
-            {product.colors.map((c) => (
-              <StockBar key={c.name} label={c.name} qty={product.colorStock[c.name] ?? 0} max={maxColor} swatch={c.hex} />
-            ))}
+            {product.colors.length === 0 ? (
+              <p className="text-xs text-subtle">No colours set for this product.</p>
+            ) : (
+              product.colors.map((c) => (
+                <StockBar key={c.name} label={c.name} qty={product.colorStock[c.name] ?? 0} max={maxColor} swatch={c.hex} />
+              ))
+            )}
           </CardBody>
         </Card>
 

@@ -165,24 +165,33 @@ export function InventoryView() {
     {
       key: "sizes",
       header: "Size breakdown",
-      cell: (p) => (
-        <div className="flex max-w-xs flex-wrap gap-1">
-          {sortSizes(p.sizes).map((s) => {
-            const qty = p.sizeStock[s] ?? 0;
-            return (
-              <button
-                key={s}
-                type="button"
-                onClick={() => openAdjust({ productId: p.id, variantKind: "size", variantKey: s })}
-                title={`Size ${s}: ${qty} units`}
-                className={cn("cursor-pointer rounded-md border px-1.5 py-0.5 text-[10px] tabular-nums transition-colors hover:border-accent/60", variantTone(qty))}
-              >
-                <span className="text-subtle">{s}</span> <span className="font-semibold">{qty}</span>
-              </button>
-            );
-          })}
-        </div>
-      ),
+      cell: (p) =>
+        p.sizes.length === 0 ? (
+          <button
+            type="button"
+            onClick={() => openAdjust({ productId: p.id, variantKind: "total" })}
+            className="cursor-pointer rounded-md border border-line bg-bg/60 px-2 py-0.5 text-[11px] text-muted transition-colors hover:border-accent/60 hover:text-fg"
+          >
+            Total stock
+          </button>
+        ) : (
+          <div className="flex max-w-xs flex-wrap gap-1">
+            {sortSizes(p.sizes).map((s) => {
+              const qty = p.sizeStock[s] ?? 0;
+              return (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => openAdjust({ productId: p.id, variantKind: "size", variantKey: s })}
+                  title={`Size ${s}: ${qty} units`}
+                  className={cn("cursor-pointer rounded-md border px-1.5 py-0.5 text-[10px] tabular-nums transition-colors hover:border-accent/60", variantTone(qty))}
+                >
+                  <span className="text-subtle">{s}</span> <span className="font-semibold">{qty}</span>
+                </button>
+              );
+            })}
+          </div>
+        ),
     },
     { key: "status", header: "Status", sortValue: (p) => p.stock, cell: (p) => <StatusBadge status={stockStatus(p)} /> },
     {

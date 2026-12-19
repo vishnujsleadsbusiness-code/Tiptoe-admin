@@ -3,30 +3,74 @@ import type { ColorOption, Product } from "@/types";
 /** Stock for each size and colour together: { "8": { Red: 5 }, "9": { Red: 2, Black: 4 } }. */
 export type VariantStock = Record<string, Record<string, number>>;
 
-/** Pairs left in one size + colour. Older products (stock kept per size and per colour separately) use the smaller count. */
-export function variantQty(p: Product, size: string, color: string) {
-  if (p.variantStock) return p.variantStock[size]?.[color] ?? 0;
-  return Math.min(p.sizeStock[size] ?? 0, p.colorStock[color] ?? 0);
+/** True when stock is tracked only as a total (no size-wise or colour-wise stock counts). */
+export function isTotalOnlyStock(p: Product) {
+  const hasSizeCounts = p.sizes.some((s) => (p.sizeStock[s] ?? 0) > 0);
+  const hasColorCounts = p.colors.some((c) => (p.colorStock[c.name] ?? 0) > 0);
+  const hasVariantCounts = p.variantStock
+    ? Object.values(p.variantStock).some((row) => Object.values(row).some((q) => q > 0))
+    : false;
+  return !hasSizeCounts && !hasColorCounts && !hasVariantCounts;
 }
 
-/** Colours sold in a size. Older products: every colour of the product. */
+/** Pairs left in one size + colour (either may be empty when size or colour is optional). */
+export function variantQty(p: Product, size: string, color: string) {
+  if (!size && !color) return p.stock;
+  if (size && color) {
+    if (p.variantStock && Object.keys(p.variantStock[size] ?? {}).length > 0) {
+      return p.variantStock[size]?.[color] ?? 0;
+    }
+    const sz = p.sizeStock[size] ?? 0;
+    const cl = p.colorStock[color] ?? 0;
+    if (sz === 0 && cl === 0 && p.stock > 0 && isTotalOnlyStock(p)) return p.stock;
+    return Math.min(sz, cl);
+  }
+  if (size) {
+    const sz = p.sizeStock[size] ?? 0;
+    if (sz === 0 && p.stock > 0 && isTotalOnlyStock(p)) return p.stock;
+    return sz;
+  }
+  const cl = p.colorStock[color] ?? 0;
+  if (cl === 0 && p.stock > 0 && isTotalOnlyStock(p)) return p.stock;
+  return cl;
+}
+
+/** Colours sold in a size. Older products: every colour of the product. Sizes without colours return []. */
 export function colorsForSize(p: Product, size: string): ColorOption[] {
   if (!p.variantStock) return p.colors;
   const map = p.variantStock[size] ?? {};
   return p.colors.filter((c) => c.name in map);
 }
 
+/** Human-readable variant label when size and/or colour are optional. */
+export function formatVariant(size?: string, color?: string, sep = " · ") {
+  const parts: string[] = [];
+  if (size) parts.push(`Size ${size}`);
+  if (color) parts.push(color);
+  return parts.join(sep);
+}
+
 /** Size totals, colour totals and total stock worked out from the size + colour counts. */
-export function rollUp(vs: VariantStock, sizes: string[], colors: string[]) {
+export function rollUp(
+  vs: VariantStock,
+  sizes: string[],
+  colors: string[],
+  directSizeStock?: Record<string, number>,
+) {
   const sizeStock: Record<string, number> = {};
   const colorStock: Record<string, number> = Object.fromEntries(colors.map((c) => [c, 0]));
   for (const s of sizes) {
-    let total = 0;
-    for (const [c, q] of Object.entries(vs[s] ?? {})) {
-      total += q;
-      colorStock[c] = (colorStock[c] ?? 0) + q;
+    const entries = Object.entries(vs[s] ?? {});
+    if (entries.length > 0) {
+      let total = 0;
+      for (const [c, q] of entries) {
+        total += q;
+        colorStock[c] = (colorStock[c] ?? 0) + q;
+      }
+      sizeStock[s] = total;
+    } else {
+      sizeStock[s] = directSizeStock?.[s] ?? 0;
     }
-    sizeStock[s] = total;
   }
   return { sizeStock, colorStock, stock: Object.values(sizeStock).reduce((a, b) => a + b, 0) };
 }

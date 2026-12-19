@@ -1,4 +1,5 @@
 import type { Coupon, Product, StoreSettings } from "@/types";
+import { isTotalOnlyStock } from "@/utils/variants";
 
 export interface CartLine {
   id: string;
@@ -21,13 +22,29 @@ export const unitPrice = (p: Product) => p.discountPrice ?? p.price;
 
 export const lineKey = (productId: string, size: string, color: string) => `${productId}__${size}__${color}`;
 
-/** Units still sellable for a size/colour, after what is already in the cart (optionally ignoring one line). */
+/** Units still sellable for a size/colour (or whole product when size/colour are optional), after what is already in the cart. */
 export function availableFor(product: Product, size: string, color: string, lines: CartLine[], ignoreLineId?: string) {
+  // Total-only stock (no sizes/colours, or all variant counts are 0 while stock > 0): shared pool.
+  if ((!size && !color) || isTotalOnlyStock(product)) {
+    let used = 0;
+    for (const l of lines) if (l.productId === product.id && l.id !== ignoreLineId) used += l.quantity;
+    return Math.max(0, product.stock - used);
+  }
   // Stock per size + colour: only that size + colour counts (e.g. size 8 has Red only).
-  if (product.variantStock) {
+  if (size && color && product.variantStock && Object.keys(product.variantStock[size] ?? {}).length > 0) {
     let used = 0;
     for (const l of lines) if (l.productId === product.id && l.id !== ignoreLineId && l.size === size && l.color === color) used += l.quantity;
     return Math.max(0, (product.variantStock[size]?.[color] ?? 0) - used);
+  }
+  if (size && !color) {
+    let used = 0;
+    for (const l of lines) if (l.productId === product.id && l.id !== ignoreLineId && l.size === size) used += l.quantity;
+    return Math.max(0, (product.sizeStock[size] ?? 0) - used);
+  }
+  if (!size && color) {
+    let used = 0;
+    for (const l of lines) if (l.productId === product.id && l.id !== ignoreLineId && l.color === color) used += l.quantity;
+    return Math.max(0, (product.colorStock[color] ?? 0) - used);
   }
   const sizeLeft = product.sizeStock[size] ?? 0;
   const colorLeft = product.colorStock[color] ?? 0;

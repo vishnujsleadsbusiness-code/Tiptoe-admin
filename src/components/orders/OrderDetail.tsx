@@ -249,11 +249,13 @@ function OrderItemsCard({ order }: { order: Order }) {
                   {it.sku}
                 </p>
                 <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
-                  <span>Size {it.size}</span>
-                  <span className="flex items-center gap-1.5">
-                    {hex && <ColorDot hex={hex} title={it.color} />}
-                    {it.color}
-                  </span>
+                  {it.size && <span>Size {it.size}</span>}
+                  {it.color && (
+                    <span className="flex items-center gap-1.5">
+                      {hex && <ColorDot hex={hex} title={it.color} />}
+                      {it.color}
+                    </span>
+                  )}
                   <span className="tabular-nums">
                     {it.quantity} × {fmt(it.price)}
                   </span>
@@ -311,11 +313,14 @@ function OrderItemsCard({ order }: { order: Order }) {
                   </td>
                   <td className="px-3 py-3.5">
                     <div className="flex flex-col gap-1 text-xs text-muted">
-                      <span>Size {it.size}</span>
-                      <span className="flex items-center gap-1.5">
-                        {hex && <ColorDot hex={hex} title={it.color} />}
-                        {it.color}
-                      </span>
+                      {it.size && <span>Size {it.size}</span>}
+                      {it.color && (
+                        <span className="flex items-center gap-1.5">
+                          {hex && <ColorDot hex={hex} title={it.color} />}
+                          {it.color}
+                        </span>
+                      )}
+                      {!it.size && !it.color && <span className="text-subtle">—</span>}
                     </div>
                   </td>
                   <td className="px-3 py-3.5 text-center text-muted">

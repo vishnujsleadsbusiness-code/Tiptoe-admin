@@ -90,9 +90,18 @@ export function CartPanel({ totals, onCharge, onHold, className }: CartPanelProp
                         <X className="h-3.5 w-3.5" />
                       </button>
                     </div>
-                    <p className="flex items-center gap-1.5 text-[11px] text-subtle">
-                      Size {line.size} · {color && <ColorDot hex={color.hex} className="h-2.5 w-2.5 border-line" />} {line.color}
-                    </p>
+                    {(line.size || line.color) && (
+                      <p className="flex items-center gap-1.5 text-[11px] text-subtle">
+                        {line.size && <span>Size {line.size}</span>}
+                        {line.size && line.color && <span>·</span>}
+                        {line.color && (
+                          <>
+                            {color && <ColorDot hex={color.hex} className="h-2.5 w-2.5 border-line" />}
+                            <span>{line.color}</span>
+                          </>
+                        )}
+                      </p>
+                    )}
                     <div className="mt-1.5 flex items-center justify-between gap-2">
                       <div className="flex items-center rounded-lg border border-line">
                         <button type="button" onClick={() => setQuantity(line.id, line.quantity - 1)} className="flex h-7 w-7 items-center justify-center text-muted hover:text-fg" aria-label="Decrease quantity">

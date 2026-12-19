@@ -138,44 +138,48 @@ export function ColorMatrix({ products, loading, onAdjust }: MatrixProps) {
               <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-subtle">Product</th>
               <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-subtle">Colour stock</th>
               <th className="px-4 py-3 text-right text-[11px] font-semibold uppercase tracking-wider text-subtle">Colour total</th>
-              <th className="px-4 py-3 text-right text-[11px] font-semibold uppercase tracking-wider text-subtle">Size total</th>
+              <th className="px-4 py-3 text-right text-[11px] font-semibold uppercase tracking-wider text-subtle">Total stock</th>
             </tr>
           </thead>
           <tbody>
             {products.map((p) => {
               const colorTotal = p.colors.reduce((a, c) => a + (p.colorStock[c.name] ?? 0), 0);
-              const mismatch = colorTotal !== p.stock;
+              const mismatch = p.colors.length > 0 && colorTotal !== p.stock;
               return (
                 <tr key={p.id} className="border-b border-line/60 last:border-0 hover:bg-card-2/40">
                   <td className="px-4 py-3">
                     <ProductCell p={p} />
                   </td>
                   <td className="px-4 py-3">
-                    <div className="flex flex-wrap gap-2">
-                      {p.colors.map((c) => {
-                        const qty = p.colorStock[c.name] ?? 0;
-                        return (
-                          <button
-                            key={c.name}
-                            type="button"
-                            onClick={() => onAdjust({ productId: p.id, variantKind: "color", variantKey: c.name })}
-                            title={`${c.name}: ${qty} units — click to adjust`}
-                            className={cn(
-                              "inline-flex cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs transition-colors hover:border-accent/60",
-                              variantTone(qty),
-                            )}
-                          >
-                            <ColorDot hex={c.hex} />
-                            <span className="text-muted">{c.name}</span>
-                            <span className="font-semibold tabular-nums">{qty}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
+                    {p.colors.length === 0 ? (
+                      <span className="text-xs text-subtle">No colours set</span>
+                    ) : (
+                      <div className="flex flex-wrap gap-2">
+                        {p.colors.map((c) => {
+                          const qty = p.colorStock[c.name] ?? 0;
+                          return (
+                            <button
+                              key={c.name}
+                              type="button"
+                              onClick={() => onAdjust({ productId: p.id, variantKind: "color", variantKey: c.name })}
+                              title={`${c.name}: ${qty} units — click to adjust`}
+                              className={cn(
+                                "inline-flex cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs transition-colors hover:border-accent/60",
+                                variantTone(qty),
+                              )}
+                            >
+                              <ColorDot hex={c.hex} />
+                              <span className="text-muted">{c.name}</span>
+                              <span className="font-semibold tabular-nums">{qty}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
                   </td>
-                  <td className="px-4 py-3 text-right font-semibold tabular-nums text-fg">{colorTotal}</td>
+                  <td className="px-4 py-3 text-right font-semibold tabular-nums text-fg">{p.colors.length ? colorTotal : "—"}</td>
                   <td className="px-4 py-3 text-right">
-                    <span className={cn("tabular-nums", mismatch ? "text-warning" : "text-muted")} title={mismatch ? "Colour and size totals differ" : undefined}>
+                    <span className={cn("tabular-nums", mismatch ? "text-warning" : "text-muted")} title={mismatch ? "Colour total differs from total stock" : undefined}>
                       {p.stock}
                       {mismatch && " ⚠"}
                     </span>

@@ -80,7 +80,7 @@ export function Invoice({ order }: { order: Order }) {
                 <p className="text-[10px] text-zinc-400">{it.sku}</p>
               </td>
               <td className="px-2 py-2.5 text-zinc-600">
-                Size {it.size} · {it.color}
+                {[it.size ? `Size ${it.size}` : "", it.color].filter(Boolean).join(" · ") || "—"}
               </td>
               <td className="px-2 py-2.5 text-right">{it.quantity}</td>
               <td className="px-2 py-2.5 text-right">{fmt(it.price)}</td>

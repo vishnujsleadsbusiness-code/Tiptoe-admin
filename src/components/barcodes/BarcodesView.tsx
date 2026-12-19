@@ -41,7 +41,7 @@ const PRINT_LIMIT = 3000;
 const SKU_KEY = "_";
 
 function defaultQty(p: Product, content: "variant" | "sku", rule: Rule): Record<string, number> {
-  if (content === "sku") return { [SKU_KEY]: rule === "stock" ? Math.min(Math.max(p.stock, 1), 999) : 1 };
+  if (content === "sku" || p.sizes.length === 0) return { [SKU_KEY]: rule === "stock" ? Math.min(Math.max(p.stock, 1), 999) : 1 };
   return Object.fromEntries(p.sizes.map((s) => [s, rule === "stock" ? Math.min(p.sizeStock[s] ?? 0, 999) : 1]));
 }
 
@@ -99,7 +99,7 @@ export function BarcodesView() {
         const p = productMap.get(id);
         if (!p) return [];
         const base = { name: p.name, brand: brandName.get(p.brandId), price: p.discountPrice ?? p.price, mrp: p.discountPrice ? p.price : undefined };
-        if (settings.content === "sku") return (q[SKU_KEY] ?? 0) > 0 ? [{ ...base, key: p.id, code: p.sku, copies: q[SKU_KEY] }] : [];
+        if (settings.content === "sku" || p.sizes.length === 0) return (q[SKU_KEY] ?? 0) > 0 ? [{ ...base, key: p.id, code: p.sku, copies: q[SKU_KEY] }] : [];
         return p.sizes.filter((s) => (q[s] ?? 0) > 0).map((s) => ({ ...base, key: `${p.id}-${s}`, code: variantCode(p.sku, s), size: s, copies: q[s] }));
       }),
     [qty, productMap, brandName, settings.content],
@@ -238,7 +238,7 @@ export function BarcodesView() {
                     </label>
                     {q && (
                       <div className="flex flex-wrap items-center gap-2 px-4 pb-3 sm:pl-[4.6rem] sm:pr-5">
-                        {settings.content === "sku" ? (
+                        {settings.content === "sku" || p.sizes.length === 0 ? (
                           <Stepper label="Labels" sub={p.sku} value={q[SKU_KEY] ?? 0} onChange={(n) => setOne(p.id, SKU_KEY, n)} />
                         ) : (
                           p.sizes.map((s) => <Stepper key={s} label={`Size ${s}`} sub={`${p.sizeStock[s] ?? 0} in stock`} value={q[s] ?? 0} onChange={(n) => setOne(p.id, s, n)} />)

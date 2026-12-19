@@ -40,22 +40,26 @@ export function Receipt({ order }: { order: Order }) {
           <span>Item</span>
           <span>Amount</span>
         </div>
-        {order.items.map((it, i) => (
-          <div key={i} className="mt-1.5">
-            <p className="font-semibold">{it.name}</p>
-            <div className="flex justify-between">
-              <span>
-                {it.sku} · {it.size}/{it.color}
-              </span>
+        {order.items.map((it, i) => {
+          const variant = [it.size, it.color].filter(Boolean).join("/");
+          return (
+            <div key={i} className="mt-1.5">
+              <p className="font-semibold">{it.name}</p>
+              <div className="flex justify-between">
+                <span>
+                  {it.sku}
+                  {variant ? ` · ${variant}` : ""}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span>
+                  {it.quantity} x {fmt(it.price)}
+                </span>
+                <span>{fmt(it.price * it.quantity)}</span>
+              </div>
             </div>
-            <div className="flex justify-between">
-              <span>
-                {it.quantity} x {fmt(it.price)}
-              </span>
-              <span>{fmt(it.price * it.quantity)}</span>
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       <div className="mt-2 space-y-0.5 border-t border-dashed border-black pt-2">

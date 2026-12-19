@@ -37,6 +37,6 @@ export function variantTone(qty: number) {
 
 export interface AdjustTarget {
   productId: string;
-  variantKind?: "size" | "color";
+  variantKind?: "total" | "size" | "color";
   variantKey?: string;
 }

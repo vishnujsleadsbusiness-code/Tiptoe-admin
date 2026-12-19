@@ -48,6 +48,7 @@ import { toast } from "@/store/ui";
 import type { Order, Product } from "@/types";
 import { cn } from "@/utils/cn";
 import { timeAgo } from "@/utils/format";
+import { colorsForSize, formatVariant } from "@/utils/variants";
 import { CameraScanner } from "./CameraScanner";
 // import { CartPanel } from "./CartPanel"; // phase 1: replaced by SaleItems + PaymentSummary on one page
 // import { CheckoutModal } from "./CheckoutModal"; // phase 1: Pay completes the sale without a dialog
@@ -194,7 +195,7 @@ export function PosView() {
     [],
   );
 
-  /** Adds a product: straight into the cart when only one size/colour is left, else opens the picker. */
+  /** Adds a product: straight into the cart when only one option (or no variants) is left, else opens the picker. */
   const tryAdd = useCallback(
     (product: Product, size?: string): boolean => {
       if (!isSellable(product)) {
@@ -206,12 +207,49 @@ export function PosView() {
         return false;
       }
       const current = usePosStore.getState().lines;
-      const sizes = (size ? [size] : product.sizes).filter((s) =>
-        product.colors.some(
-          (c) => availableFor(product, s, c.name, current) > 0,
-        ),
-      );
-      if (!sizes.length) {
+      // No sizes and no colours: add directly using total stock.
+      if (product.sizes.length === 0 && product.colors.length === 0) {
+        if (availableFor(product, "", "", current) <= 0) {
+          scanBeep("error");
+          say(false, `${product.name}: no more stock`);
+          return false;
+        }
+        scanBeep("ok");
+        addItem(product.id, "", "");
+        say(true, `Added ${product.name}`);
+        return true;
+      }
+      // Colours only (no sizes).
+      if (product.sizes.length === 0) {
+        const sellableColors = product.colors.filter((c) => availableFor(product, "", c.name, current) > 0);
+        if (!sellableColors.length) {
+          scanBeep("error");
+          say(false, `${product.name}: no more stock`);
+          return false;
+        }
+        scanBeep("ok");
+        if (sellableColors.length === 1) {
+          addItem(product.id, "", sellableColors[0].name);
+          say(true, `Added ${product.name} · ${sellableColors[0].name}`);
+          return true;
+        }
+        setPicker({ product });
+        return true;
+      }
+      // Sizes (with optional colours per size).
+      const candidateSizes = size ? [size] : product.sizes;
+      const options: { size: string; color: string }[] = [];
+      for (const s of candidateSizes) {
+        const sc = colorsForSize(product, s);
+        if (sc.length > 0) {
+          for (const c of sc) {
+            if (availableFor(product, s, c.name, current) > 0) options.push({ size: s, color: c.name });
+          }
+        } else if (availableFor(product, s, "", current) > 0) {
+          options.push({ size: s, color: "" });
+        }
+      }
+      if (!options.length) {
         scanBeep("error");
         say(
           false,
@@ -221,19 +259,12 @@ export function PosView() {
         );
         return false;
       }
-      const colors =
-        sizes.length === 1
-          ? product.colors.filter(
-              (c) => availableFor(product, sizes[0], c.name, current) > 0,
-            )
-          : [];
       scanBeep("ok");
-      if (sizes.length === 1 && colors.length === 1) {
-        addItem(product.id, sizes[0], colors[0].name);
-        say(
-          true,
-          `Added ${product.name} · size ${sizes[0]} · ${colors[0].name}`,
-        );
+      if (options.length === 1) {
+        const only = options[0];
+        addItem(product.id, only.size, only.color);
+        const variant = formatVariant(only.size, only.color);
+        say(true, `Added ${product.name}${variant ? ` · ${variant}` : ""}`);
         return true;
       }
       setPicker({ product, size });
@@ -677,9 +708,10 @@ export function PosView() {
         onAdd={(size, color, quantity) => {
           if (!picker) return;
           addItem(picker.product.id, size, color, quantity);
+          const variant = formatVariant(size, color);
           say(
             true,
-            `Added ${quantity} × ${picker.product.name} · size ${size} · ${color}`,
+            `Added ${quantity} × ${picker.product.name}${variant ? ` · ${variant}` : ""}`,
           );
           setPicker(null);
           searchRef.current?.focus();

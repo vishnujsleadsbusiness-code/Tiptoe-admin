@@ -34,7 +34,11 @@ export function receiptMessage(order: Order, storeName: string, fmt: Fmt) {
     `*${storeName.toUpperCase()}*`,
     `Receipt ${order.number} · ${date}`,
     "",
-    ...order.items.map((it) => `• ${it.name} (Size ${it.size}, ${it.color}) ${it.quantity} × ${fmt(it.price)} = ${fmt(it.price * it.quantity)}`),
+    ...order.items.map((it) => {
+      const parts = [it.size ? `Size ${it.size}` : "", it.color].filter(Boolean);
+      const variant = parts.length ? ` (${parts.join(", ")})` : "";
+      return `• ${it.name}${variant} ${it.quantity} × ${fmt(it.price)} = ${fmt(it.price * it.quantity)}`;
+    }),
     "",
     `Subtotal: ${fmt(order.subtotal)}`,
   ];
