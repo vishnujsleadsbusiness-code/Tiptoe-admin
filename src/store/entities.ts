@@ -7,6 +7,7 @@ import type {
   Category,
   Coupon,
   Customer,
+  Expense,
   Order,
   Product,
   Review,
@@ -30,6 +31,7 @@ export const useBrandStore = createEntityStore<Brand>("brands", empty);
 // export const useBrandStore = createEntityStore<Brand>("brands", () => getSeed().brands);
 export const useOrderStore = createEntityStore<Order>("orders", empty);
 // export const useOrderStore = createEntityStore<Order>("orders", () => getSeed().orders);
+export const useExpenseStore = createEntityStore<Expense>("expenses", empty);
 export const useCustomerStore = createEntityStore<Customer>("customers", empty);
 // export const useCustomerStore = createEntityStore<Customer>("customers", () => getSeed().customers);
 export const useCouponStore = createEntityStore<Coupon>("coupons", empty);

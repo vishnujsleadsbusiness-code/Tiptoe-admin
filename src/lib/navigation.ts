@@ -16,6 +16,7 @@ import {
   Tags,
   // TicketPercent, // phase 1: menu item hidden
   Users,
+  Wallet,
 } from "lucide-react";
 
 export interface NavItem {
@@ -39,6 +40,7 @@ export const NAV_ITEMS: NavItem[] = [
   { label: "POS / New Sale", href: "/pos", icon: ScanBarcode, group: "Sales" },
   // { label: "Online Orders", href: "/orders", icon: ShoppingBag, group: "Sales" },
   { label: "POS Orders", href: "/pos-orders", icon: ReceiptText, group: "Sales" },
+  { label: "Expenses", href: "/expenses", icon: Wallet, group: "Sales" },
   { label: "Customers", href: "/customers", icon: Users, group: "Sales" },
   // { label: "Coupons", href: "/coupons", icon: TicketPercent, group: "Marketing" },
   // { label: "Banners", href: "/banners", icon: GalleryHorizontalEnd, group: "Marketing" },
@@ -60,6 +62,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   pos: "Point of Sale",
   orders: "Online Orders",
   "pos-orders": "POS Orders",
+  expenses: "Expenses",
   customers: "Customers",
   coupons: "Coupons",
   banners: "Banners",
