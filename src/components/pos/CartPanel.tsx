@@ -165,18 +165,18 @@ export function Row({ label, value, valueClass }: { label: string; value: string
 
 const MODES: { kind: CartDiscount["kind"]; label: string }[] = [
   { kind: "none", label: "None" },
-  { kind: "percent", label: "%" },
   { kind: "fixed", label: "₹" },
+  { kind: "percent", label: "%" },
   { kind: "coupon", label: "Coupon" },
 ];
 
-/** `defaultOpen`: show the % / ₹ inputs straight away (the one-page POS) instead of behind a link. */
+/** `defaultOpen`: show the ₹ / % inputs straight away (the one-page POS) instead of behind a link. */
 export function DiscountControl({ totals, disabled, defaultOpen }: { totals: PosTotals; disabled: boolean; defaultOpen?: boolean }) {
   const discount = usePosStore((s) => s.discount);
   const setDiscount = usePosStore((s) => s.setDiscount);
   const [open, setOpen] = useState(!!defaultOpen || discount.kind !== "none");
   const [draft, setDraft] = useState(() => (discount.kind === "coupon" ? discount.code : discount.kind === "none" ? "" : String(discount.value)));
-  const [mode, setMode] = useState<CartDiscount["kind"]>(discount.kind === "none" ? "percent" : discount.kind);
+  const [mode, setMode] = useState<CartDiscount["kind"]>(discount.kind === "none" ? "fixed" : discount.kind);
 
   const apply = (m: CartDiscount["kind"], raw: string) => {
     if (m === "none" || !raw.trim()) return setDiscount({ kind: "none" });

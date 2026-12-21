@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarClock, CalendarRange, Download, Eye, IndianRupee, ReceiptText, ScanBarcode, ShoppingBag } from "lucide-react";
+import { CalendarClock, CalendarRange, Download, Eye, IndianRupee, Pencil, ReceiptText, ScanBarcode, ShoppingBag } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
@@ -41,6 +41,7 @@ function presetDates(days: number) {
   return { from: toDateInput(new Date(Date.now() - (days - 1) * 86_400_000)), to: toDateInput(new Date()) };
 }
 import { downloadCSV } from "@/utils/helpers";
+import { EditPosOrderModal } from "./EditPosOrderModal";
 import { orderQuantity, orderSearchText, orderToCsvRow } from "./orderUtils";
 
 type TabValue = "All" | "Completed" | "Returned" | "Cancelled";
@@ -88,6 +89,7 @@ export function PosOrdersList() {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [receiptOrder, setReceiptOrder] = useState<Order | null>(null);
+  const [editOrder, setEditOrder] = useState<Order | null>(null);
 
   const counts = useMemo(() => {
     const c = { All: orders.length, Completed: 0, Returned: 0, Cancelled: 0 } as Record<TabValue, number>;
@@ -221,6 +223,11 @@ export function PosOrdersList() {
             <Button variant="ghost" size="icon-sm" title="View details" aria-label={`View ${o.number}`} onClick={() => router.push(`/orders/${o.id}`)}>
               <Eye className="h-4 w-4" />
             </Button>
+            {isCompleted(o) && (
+              <Button variant="ghost" size="icon-sm" title="Edit POS order" aria-label={`Edit ${o.number}`} onClick={() => setEditOrder(o)}>
+                <Pencil className="h-4 w-4" />
+              </Button>
+            )}
             <Button variant="ghost" size="icon-sm" title="Print receipt" aria-label={`Receipt for ${o.number}`} onClick={() => setReceiptOrder(o)}>
               <ReceiptText className="h-4 w-4" />
             </Button>
@@ -338,6 +345,7 @@ export function PosOrdersList() {
       />
 
       {receiptOrder && <ReceiptModal order={receiptOrder} open onClose={() => setReceiptOrder(null)} />}
+      <EditPosOrderModal order={editOrder} open={!!editOrder} onClose={() => setEditOrder(null)} />
     </div>
   );
 }

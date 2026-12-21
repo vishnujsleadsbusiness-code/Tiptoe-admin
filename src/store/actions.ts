@@ -240,6 +240,21 @@ export async function completePosSale(input: PosSaleInput): Promise<{ ok: true; 
   }
 }
 
+/**
+ * Edits an existing POS sale on the server: reconciles stock deltas, updates customer, items,
+ * totals, payment method/balance and notes in one transaction.
+ */
+export async function updatePosSale(orderId: string, input: PosSaleInput): Promise<{ ok: true; order: Order } | { ok: false; error: string }> {
+  if (!input.lines.length) return { ok: false, error: "At least one item is required" };
+  try {
+    const res = await api<{ order: Order; changes: Changes }>("PATCH", `/api/pos/sales/${encodeURIComponent(orderId)}`, input);
+    applyChanges(res.changes);
+    return { ok: true, order: res.order };
+  } catch (e) {
+    return { ok: false, error: errorMessage(e) };
+  }
+}
+
 // Previous version (worked on this browser's data only):
 // /**
 //  * Rings up an in-store sale: re-checks stock against the latest data, creates a paid, delivered

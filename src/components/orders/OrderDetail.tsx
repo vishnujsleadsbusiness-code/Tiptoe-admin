@@ -5,6 +5,7 @@ import {
   CreditCard,
   Mail,
   MapPin,
+  Pencil,
   Phone,
   Printer,
   ReceiptText,
@@ -49,6 +50,7 @@ import { toast } from "@/store/ui";
 import type { Order, OrderStatus } from "@/types";
 import { formatDate, timeAgo } from "@/utils/format";
 import { CancelOrderDialog } from "./CancelOrderDialog";
+import { EditPosOrderModal } from "./EditPosOrderModal";
 import { ReceiptModal } from "@/components/pos/Receipt";
 import { WhatsAppReceiptButton } from "@/components/pos/WhatsAppReceipt";
 import { InvoiceModal } from "./Invoice";
@@ -64,6 +66,7 @@ export function OrderDetail() {
   const [cancelOpen, setCancelOpen] = useState(false);
   const [invoiceOpen, setInvoiceOpen] = useState(false);
   const [receiptOpen, setReceiptOpen] = useState(false);
+  const [editPosOpen, setEditPosOpen] = useState(false);
 
   if (!order) {
     return (
@@ -125,6 +128,15 @@ export function OrderDetail() {
           >
             Print invoice
           </Button>
+          {order.channel === "pos" && !closed && (
+            <Button
+              variant="secondary"
+              icon={<Pencil className="h-4 w-4" />}
+              onClick={() => setEditPosOpen(true)}
+            >
+              Edit bill
+            </Button>
+          )}
           {order.channel === "pos" && (
             <Button
               variant="secondary"
@@ -199,6 +211,13 @@ export function OrderDetail() {
         open={receiptOpen}
         onClose={() => setReceiptOpen(false)}
       />
+      {order.channel === "pos" && (
+        <EditPosOrderModal
+          order={order}
+          open={editPosOpen}
+          onClose={() => setEditPosOpen(false)}
+        />
+      )}
     </div>
   );
 }
