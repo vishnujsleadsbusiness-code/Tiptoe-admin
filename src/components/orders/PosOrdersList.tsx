@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarClock, CalendarRange, Download, Eye, IndianRupee, Pencil, ReceiptText, ScanBarcode, ShoppingBag } from "lucide-react";
+import { CalendarClock, CalendarRange, Download, Eye, IndianRupee, Pencil, ReceiptText, ScanBarcode, ShoppingBag, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
@@ -9,6 +9,7 @@ import {
   Avatar,
   Button,
   ButtonLink,
+  ConfirmDialog,
   DataTable,
   Img,
   Input,
@@ -90,6 +91,15 @@ export function PosOrdersList() {
   const [to, setTo] = useState("");
   const [receiptOrder, setReceiptOrder] = useState<Order | null>(null);
   const [editOrder, setEditOrder] = useState<Order | null>(null);
+  /** Bill waiting for the delete confirmation. */
+  const [deleting, setDeleting] = useState<Order | null>(null);
+  const removeOrder = useOrderStore((s) => s.remove);
+  const confirmDelete = () => {
+    if (!deleting) return;
+    removeOrder(deleting.id);
+    toast.success("Bill deleted", `${deleting.number} was removed.`);
+    setDeleting(null);
+  };
 
   const counts = useMemo(() => {
     const c = { All: orders.length, Completed: 0, Returned: 0, Cancelled: 0 } as Record<TabValue, number>;
@@ -231,6 +241,9 @@ export function PosOrdersList() {
             <Button variant="ghost" size="icon-sm" title="Print receipt" aria-label={`Receipt for ${o.number}`} onClick={() => setReceiptOrder(o)}>
               <ReceiptText className="h-4 w-4" />
             </Button>
+            <Button variant="ghost" size="icon-sm" title="Delete bill" aria-label={`Delete ${o.number}`} onClick={() => setDeleting(o)} className="text-muted hover:text-danger">
+              <Trash2 className="h-4 w-4" />
+            </Button>
           </div>
         ),
       },
@@ -346,6 +359,14 @@ export function PosOrdersList() {
 
       {receiptOrder && <ReceiptModal order={receiptOrder} open onClose={() => setReceiptOrder(null)} />}
       <EditPosOrderModal order={editOrder} open={!!editOrder} onClose={() => setEditOrder(null)} />
+      <ConfirmDialog
+        open={!!deleting}
+        onClose={() => setDeleting(null)}
+        onConfirm={confirmDelete}
+        title={`Delete bill ${deleting?.number ?? ""}?`}
+        description={`${deleting?.customerName ?? ""} · ${deleting ? fmt(deleting.total) : ""}. The bill is removed for good and stock is not changed. To put the pairs back on the shelf, return or cancel the bill instead.`}
+        confirmLabel="Delete bill"
+      />
     </div>
   );
 }
